@@ -2071,6 +2071,54 @@
       "kind": "component",
       "source": "apps/web/src/components/ProductPicker.tsx",
       "symbol": "ProductPicker"
+    },
+    {
+      "id": "crm:trail:model",
+      "kind": "model",
+      "source": "apps/api/src/modules/trail/models.ts",
+      "symbol": "ActivityTrail"
+    },
+    {
+      "id": "crm:trail:middleware",
+      "kind": "middleware",
+      "source": "apps/api/src/modules/trail/middleware.ts",
+      "symbol": "activityTrail"
+    },
+    {
+      "id": "crm:trail:service",
+      "kind": "service",
+      "source": "apps/api/src/modules/trail/service.ts",
+      "symbol": "trailService"
+    },
+    {
+      "id": "crm:trail:contract",
+      "kind": "contract",
+      "source": "packages/contracts/src/trail.ts",
+      "symbol": "sanitizeForTrail"
+    },
+    {
+      "id": "crm:trail:ui",
+      "kind": "component",
+      "source": "apps/web/src/features/platform/TrailPanel.tsx",
+      "symbol": "TrailPanel"
+    },
+    {
+      "id": "crm:trail:test",
+      "kind": "test",
+      "source": "tests/integration/trail-mongo.test.ts",
+      "symbol": "visible only to TAGG"
+    },
+    {
+      "id": "crm:trail:unit",
+      "kind": "test",
+      "source": "tests/unit/trail.test.ts",
+      "symbol": "activity trail rules"
+    },
+    {
+      "id": "crm:trail:e2e",
+      "kind": "test",
+      "source": "tests/e2e/trail.spec.ts",
+      "symbol": "TAGG filters the activity trail"
     }
   ],
   "edges": [
@@ -4258,6 +4306,41 @@
       "from": "crm:product-picker",
       "to": "apps/web/src/features/supply/Purchases.tsx",
       "kind": "rendered-by"
+    },
+    {
+      "from": "crm:trail:middleware",
+      "to": "apps/api/src/app.ts",
+      "kind": "mounted-by"
+    },
+    {
+      "from": "crm:trail:middleware",
+      "to": "apps/api/src/modules/trail/models.ts",
+      "kind": "depends-on"
+    },
+    {
+      "from": "crm:trail:service",
+      "to": "apps/api/src/modules/platform/router.ts",
+      "kind": "mounted-by"
+    },
+    {
+      "from": "crm:trail:ui",
+      "to": "apps/web/src/features/platform/MasterPage.tsx",
+      "kind": "rendered-by"
+    },
+    {
+      "from": "crm:trail:test",
+      "to": "apps/api/src/modules/trail/middleware.ts",
+      "kind": "tests"
+    },
+    {
+      "from": "crm:trail:unit",
+      "to": "packages/contracts/src/trail.ts",
+      "kind": "tests"
+    },
+    {
+      "from": "crm:trail:e2e",
+      "to": "apps/web/src/features/platform/TrailPanel.tsx",
+      "kind": "tests"
     }
   ]
 }

@@ -1,0 +1,21 @@
+import {expect,test} from '@playwright/test';
+const master={id:'0'.repeat(23)+'1',name:'Suporte TAGG',email:'master@example.invalid'};
+const item=(id:string,extra:Record<string,unknown>={})=>({id,at:'2030-10-29T13:00:00.000Z',kind:'alteracao',actorType:'usuario',actorId:'b'.repeat(24),actorName:'Vendedora Ana',actorEmail:'ana@example.invalid',identifier:'',tenantId:'c'.repeat(24),tenantName:'Só Leite',companyId:'d'.repeat(24),method:'POST',route:'/api/v1/companies/:id/orders/:id/deliver',action:'Pedidos · Entrega',entityIds:['e'.repeat(24)],status:200,outcome:'ok',errorCode:'',ip:'10.0.0.5',durationMs:42,...extra});
+test('TAGG filters the activity trail, opens a record with masked data and exports it',async({page})=>{
+ const queries:URLSearchParams[]=[];
+ await page.route('**/api/v1/taggmaster/session',route=>route.fulfill({json:{admin:master}}));
+ await page.route('**/api/v1/taggmaster/clients**',route=>route.fulfill({json:{items:[],total:0,page:1,pageSize:20}}));
+ await page.route('**/api/v1/taggmaster/trail/tenants',route=>route.fulfill({json:{items:[{id:'c'.repeat(24),name:'Só Leite'}]}}));
+ await page.route('**/api/v1/taggmaster/trail/1*',route=>route.fulfill({json:{record:{...item('1'.repeat(24)),path:'/api/v1/companies/'+'d'.repeat(24)+'/orders/'+'e'.repeat(24)+'/deliver',userAgent:'Mozilla/5.0 Android',query:null,body:{version:3,password:'[mascarado]'}},companyName:'Só Leite Castro'}}));
+ await page.route('**/api/v1/taggmaster/trail?**',route=>{queries.push(new URL(route.request().url()).searchParams);return route.fulfill({json:{items:[item('1'.repeat(24)),item('2'.repeat(24),{kind:'acesso',actorType:'anonimo',actorName:'Não identificado',actorEmail:'',identifier:'ana@example.invalid',method:'POST',route:'/api/v1/auth/login',action:'Acesso · Login',status:401,outcome:'negado',errorCode:'INVALID_CREDENTIALS',entityIds:[]})],total:2,page:1,pageSize:50}});});
+ await page.goto('/taggmaster');
+ const panel=page.getByRole('region',{name:'Rastreamento'});expect(queries).toHaveLength(0);await panel.getByRole('button',{name:'Consultar rastreamento'}).click();await expect(panel.getByRole('cell',{name:/Pedidos · Entrega/})).toBeVisible();await expect(panel.getByRole('cell',{name:/INVALID_CREDENTIALS/})).toBeVisible();
+ expect(queries[0]!.get('from')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+ await panel.getByLabel('Cliente').selectOption('c'.repeat(24));await panel.getByLabel('Usuário (nome ou e-mail)').fill('ana');await panel.getByLabel('Resultado').selectOption('negado');await panel.getByRole('button',{name:'Buscar'}).click();
+ await expect.poll(()=>queries.at(-1)?.get('outcome')).toBe('negado');expect(queries.at(-1)!.get('tenantId')).toBe('c'.repeat(24));expect(queries.at(-1)!.get('user')).toBe('ana');
+ await panel.getByRole('button',{name:'Detalhes'}).first().click();const detail=page.getByRole('dialog',{name:'Detalhes do registro'});
+ await expect(detail).toContainText('Só Leite Castro');await expect(detail).toContainText('Mozilla/5.0 Android');await expect(detail).toContainText('"password": "[mascarado]"');await detail.getByRole('button',{name:'Fechar formulário'}).click();
+ const download=page.waitForEvent('download');await panel.getByRole('button',{name:'Exportar Excel'}).click();expect((await download).suggestedFilename()).toMatch(/^rastreamento-.*\.xlsx$/);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+ await page.screenshot({path:'artifacts/trail-'+test.info().project.name+'.png',fullPage:true});
+});

@@ -24,12 +24,15 @@ import cors from 'cors';
 import helmet from 'helmet';
 import type { IdentityService } from './modules/identity/service.js';
 import { createIdentityRouter } from './modules/identity/router.js';
+import { activityTrail } from './modules/trail/middleware.js';
 export function createApp(options: { origin: string; databaseReady: () => boolean; identity?: IdentityService; platform?: { auth: PlatformAuth; clients: PlatformClients }; secureCookies?: boolean; recoveryMailer?: RecoveryMailer; privacyContact?: string }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(cors({ origin: options.origin, credentials: true }));
   app.use('/api', (_req, res, next) => { res.set('Cache-Control','no-store'); next(); });
+  // Activity trail is registered before body parsing so even refused or malformed requests are recorded.
+  app.use('/api', activityTrail());
   app.use(express.json({ limit: '256kb' }));
   app.use('/api', rejectUnsafeInputKeys);
   app.get('/api/v1/health/live', (_req, res) => { res.json({ status: 'ok', service: 'nexforge-crm' }); });

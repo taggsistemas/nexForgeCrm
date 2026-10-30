@@ -373,3 +373,10 @@ Aumentados padding de barras/cards/seções e conteúdo de modal, gap de ações
 
 - `graphifyy==0.9.97` (PyPI oficial, Graphify-Labs, Apache-2.0) em venv do projeto; skill e hooks com escopo do projeto (`graphify install --project`), sem alteração global. Hooks apontam para `tools/graph/graphify.mjs`, que usa a venv e não faz nada se ela não existir.
 - Extração só de código, local (`--code-only`, tree-sitter): 292 arquivos, 2.200 nós, 7.192 arestas, 79 comunidades, em ~14 s; `cluster-only --no-label` sem LLM. Conferidos `query`, `explain`, `path`, `affected`, `god-nodes`, `update` e o hook (saída 0).
+
+## Rastreamento de atividades (30/10/2026)
+
+- Middleware grava toda requisição da API depois da resposta (ator, cliente, empresa, rota, registros, resultado, código de recusa, IP, aparelho, duração, filtros e dados enviados com segredos mascarados), com expiração em 365 dias; consulta exclusiva da TAGG no portal master, carregada sob demanda.
+- Nova suíte `trail-mongo` (2 casos reais): login com falha sem a senha, consulta, alteração, recusa e sessão com o usuário certo; health fora; só a sessão master lista, filtra por cliente/usuário/e-mail/resultado/tipo e abre detalhes; data impossível recusada (bug de erro 500 corrigido). 3 unitários e 1 E2E (desktop/celular).
+- Primeira rodada E2E: 7 testes do portal master falharam porque o painel consultava o rastreamento ao abrir a página e um 401 derrubava a sessão; passou a carregar só no clique e a criar o modal de detalhes sob demanda. Também corrigido: rótulo só para leitor de tela de tabelas roláveis alargava a página no celular.
+- `npm run check`: aprovado, 211 Vitest, grafo declarado (353 nós/444 arestas, não Graphify AST). `npm run test:db`: 102/102. `npm run test:layout`: 115 aprovados, 2 ignorados. E2E local: 98/98.

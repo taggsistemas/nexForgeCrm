@@ -231,6 +231,12 @@ Decisões de Giovanni: pedido de venda a partir de proposta aceita ou direto, se
 - [x] Verificação completa: check (208 Vitest), MongoDB 100/100, layout 115 aprovados e 2 ignorados, E2E 96/96.
 - [ ] Homologar layout dos documentos e regras de estoque com a Só Leite.
 
+## Rastreamento de atividades (30/10/2026)
+
+- [x] Registro de toda requisição da API (consultas, alterações, login/sessão, recusas e erros) com usuário, cliente, empresa, rota, registros envolvidos, resultado, IP, aparelho e dados enviados com segredos mascarados; expiração automática em 1 ano.
+- [x] Consulta exclusiva da TAGG no portal master com filtros, detalhes e exportação Excel.
+- [ ] Incluir prazo e finalidade do rastreamento no contrato dos clientes (jurídico).
+
 ## Próxima etapa — 15. Homologação e piloto
 
 - [ ] Executar testes integrados e ponta a ponta do roteiro T01–T08 (T01 por cadastro manual).

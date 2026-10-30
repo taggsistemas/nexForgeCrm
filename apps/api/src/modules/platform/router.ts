@@ -6,6 +6,7 @@ import { readOpaqueCookie } from '../identity/security.js';
 import type { PlatformAuth } from './auth.js';
 import { ClientConflict, type PlatformClients } from './clients.js';
 import { newClientSchema } from './client-input.js';
+import { trailService } from '../trail/service.js';
 const credentials = credentialsSchema;
 const newClient = newClientSchema;
 export function createPlatformRouter(auth: PlatformAuth, clients: PlatformClients, origin: string, secure: boolean) {
@@ -80,6 +81,16 @@ export function createPlatformRouter(auth: PlatformAuth, clients: PlatformClient
     const client = await clients.setActive(id.data, input.data.active, res.locals.platformAdmin.id);
     if (!client) { res.status(404).json({ code: 'CLIENT_NOT_FOUND' }); return; }
     res.json({ client });
+  });
+  // Activity trail (who accessed or changed what): visible only behind the platform session.
+  router.get('/trail', async (req, res) => {
+    try { res.json(await trailService.list(req.query)); } catch (error) { if (error instanceof z.ZodError) { res.status(400).json({ code: 'INVALID_INPUT' }); return; } throw error; }
+  });
+  router.get('/trail/tenants', async (_req, res) => { res.json(await trailService.tenants()); });
+  router.get('/trail/:id', async (req, res) => {
+    const result = await trailService.detail(String(req.params.id));
+    if (!result) { res.status(404).json({ code: 'NOT_FOUND' }); return; }
+    res.json(result);
   });
   return router;
 }

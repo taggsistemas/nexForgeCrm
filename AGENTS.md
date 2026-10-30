@@ -66,3 +66,5 @@
 - Warehouse: one per company; StockMovement is an immutable ledger and the only way to change StockBalance (moveStock inside the caller's transaction, unique source key for automatic moves). Manual exits never go negative; delivery and work-order parts may, flagged with an alert. Services are not stocked. Purchases compute totals/numbers on the server, need approval only above the company limit (not by the submitter) and receipts update the weighted average cost with audit. Company data (company:manage) heads every generated PDF; PDFs are built from the same view data and never include cost or margin of sales orders.
 
 - Indicator drill-downs open in an accessible modal (read-only view, at the user's request); editable lists and search stay in-page.
+
+- Every API request is recorded in the activity trail (CrmActivityTrail, written after the response, append-only, TTL 365 days) with actor, tenant/company, route, entity ids, result and the sanitized body of changes. Never store passwords, tokens, cookies, keys or file contents in it; only the TAGG master session may read it (docs/trail.md).

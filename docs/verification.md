@@ -380,3 +380,10 @@ Aumentados padding de barras/cards/seções e conteúdo de modal, gap de ações
 - Nova suíte `trail-mongo` (2 casos reais): login com falha sem a senha, consulta, alteração, recusa e sessão com o usuário certo; health fora; só a sessão master lista, filtra por cliente/usuário/e-mail/resultado/tipo e abre detalhes; data impossível recusada (bug de erro 500 corrigido). 3 unitários e 1 E2E (desktop/celular).
 - Primeira rodada E2E: 7 testes do portal master falharam porque o painel consultava o rastreamento ao abrir a página e um 401 derrubava a sessão; passou a carregar só no clique e a criar o modal de detalhes sob demanda. Também corrigido: rótulo só para leitor de tela de tabelas roláveis alargava a página no celular.
 - `npm run check`: aprovado, 211 Vitest, grafo declarado (353 nós/444 arestas, não Graphify AST). `npm run test:db`: 102/102. `npm run test:layout`: 115 aprovados, 2 ignorados. E2E local: 98/98.
+
+## Filiais e resultado consolidado (30/10/2026)
+
+- Cadastro de filiais pelo administrador (cópia opcional de catálogo e tabela geral), seletor de filial ativa, perfis operacionais limitados a uma filial e visão consolidada só para gestores habilitados, validados no servidor; resultado por filial (faturado, custo, margem, despesas, lucro/prejuízo) e despesas mensais.
+- Nova suíte `branches-mongo` (3 casos reais): criação com catálogo copiado e ids remapeados, nome duplicado, isolamento entre filiais por HTTP, regras de perfil na criação e na edição, troca de filial, despesas por filial com arquivamento, consolidado com lucro e prejuízo conferidos, supervisor sem custo, desativação da filial e da última filial. E2E novo (desktop/celular) e E2E de administração ajustado ao novo payload de edição.
+- Primeira rodada: um caso de layout ficou 44 min parado (computador em suspensão, rodada de 12 h); repetido e aprovado.
+- `npm run check`: aprovado, 211 Vitest, grafo declarado (361 nós/451 arestas, não Graphify AST). `npm run test:db`: 105/105. `npm run test:layout`: 115 aprovados, 2 ignorados. E2E: 100 aprovados na rodada completa + 6/6 de administração após o ajuste.

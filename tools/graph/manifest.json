@@ -2119,6 +2119,54 @@
       "kind": "test",
       "source": "tests/e2e/trail.spec.ts",
       "symbol": "TAGG filters the activity trail"
+    },
+    {
+      "id": "crm:branches:service",
+      "kind": "service",
+      "source": "apps/api/src/modules/branches/service.ts",
+      "symbol": "consolidatedReport"
+    },
+    {
+      "id": "crm:branches:http",
+      "kind": "endpoint-group",
+      "source": "apps/api/src/modules/branches/router.ts",
+      "symbol": "createBranchRouter"
+    },
+    {
+      "id": "crm:branches:models",
+      "kind": "model",
+      "source": "apps/api/src/modules/branches/models.ts",
+      "symbol": "BranchExpense"
+    },
+    {
+      "id": "crm:branches:contract",
+      "kind": "contract",
+      "source": "packages/contracts/src/branches.ts",
+      "symbol": "canHaveManyBranches"
+    },
+    {
+      "id": "crm:branches:ui",
+      "kind": "component",
+      "source": "apps/web/src/features/branches/Branches.tsx",
+      "symbol": "Branches"
+    },
+    {
+      "id": "crm:branches:results-ui",
+      "kind": "component",
+      "source": "apps/web/src/features/branches/BranchResults.tsx",
+      "symbol": "BranchResults"
+    },
+    {
+      "id": "crm:branches:test",
+      "kind": "test",
+      "source": "tests/integration/branches-mongo.test.ts",
+      "symbol": "isolated data per branch"
+    },
+    {
+      "id": "crm:branches:e2e",
+      "kind": "test",
+      "source": "tests/e2e/branches.spec.ts",
+      "symbol": "switches the active branch"
     }
   ],
   "edges": [
@@ -4340,6 +4388,41 @@
     {
       "from": "crm:trail:e2e",
       "to": "apps/web/src/features/platform/TrailPanel.tsx",
+      "kind": "tests"
+    },
+    {
+      "from": "crm:branches:http",
+      "to": "apps/api/src/app.ts",
+      "kind": "mounted-by"
+    },
+    {
+      "from": "crm:branches:service",
+      "to": "apps/api/src/modules/orders/models.ts",
+      "kind": "depends-on"
+    },
+    {
+      "from": "crm:branches:service",
+      "to": "apps/api/src/modules/catalog/models.ts",
+      "kind": "depends-on"
+    },
+    {
+      "from": "crm:branches:ui",
+      "to": "apps/web/src/App.tsx",
+      "kind": "rendered-by"
+    },
+    {
+      "from": "crm:branches:results-ui",
+      "to": "apps/web/src/App.tsx",
+      "kind": "rendered-by"
+    },
+    {
+      "from": "crm:branches:test",
+      "to": "apps/api/src/modules/branches/service.ts",
+      "kind": "tests"
+    },
+    {
+      "from": "crm:branches:e2e",
+      "to": "apps/web/src/features/branches/BranchResults.tsx",
       "kind": "tests"
     }
   ]

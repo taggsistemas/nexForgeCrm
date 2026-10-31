@@ -24,7 +24,7 @@ export function Reports({account}:{account:Account}){
  if(!types.length)return <section className="nf-panel"><p className="nf-muted">Seu perfil não possui relatórios disponíveis.</p></section>;
  return <section className="nf-crm nf-reports">
   <section className="nf-panel"><form className="nf-report-form" onSubmit={generate}>
-   <label>Empresa<select value={company} onChange={event=>{setCompany(event.target.value);setReport(null);}}>{account.companies.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+   {account.companies.length>1&&<label>Empresa<select value={company} onChange={event=>{setCompany(event.target.value);setReport(null);}}>{account.companies.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
    <label>Relatório<select value={type} onChange={event=>{setType(event.target.value as OrderReportType);setReport(null);}}>{types.map(item=><option key={item} value={item}>{orderReportInfo[item].title}</option>)}</select></label>
    {info.period!=='current'&&<><label>Início<input type="date" required value={startDate} onChange={event=>setStartDate(event.target.value)}/></label><label>Fim<input type="date" required value={endDate} onChange={event=>setEndDate(event.target.value)}/></label></>}
    <button className="nf-primary" disabled={loading}>{loading?'Gerando...':'Gerar relatório'}</button>

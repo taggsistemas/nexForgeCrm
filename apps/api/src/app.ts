@@ -3,6 +3,7 @@ import {createTicketRouter} from './modules/tickets/router.js';
 import {createIndicatorRouter} from './modules/indicators/router.js';
 import {createOrderRouter} from './modules/orders/router.js';
 import {createSupplyRouter} from './modules/supply/router.js';
+import {createBranchRouter,createExpenseRouter} from './modules/branches/router.js';
 import {createCatalogRouter} from './modules/catalog/router.js';
 import {createOfflineRouter} from './modules/offline/router.js';
 import {SubscriptionExpired} from './modules/licensing/input.js';
@@ -46,6 +47,8 @@ export function createApp(options: { origin: string; databaseReady: () => boolea
     app.use('/api/v1/companies/:companyId/indicators',createIndicatorRouter(options.identity));
     app.use('/api/v1/companies/:companyId/orders',createOrderRouter(options.identity,options.origin));
     app.use('/api/v1/companies/:companyId/supply',createSupplyRouter(options.identity,options.origin));
+    app.use('/api/v1/companies/:companyId/expenses',createExpenseRouter(options.identity,options.origin));
+    app.use('/api/v1/branches',createBranchRouter(options.identity,options.origin));
     app.use('/api/v1/companies/:companyId/catalog',createCatalogRouter(options.identity,options.origin));
     app.use('/api/v1/auth', createIdentityRouter(options.identity, options.origin, options.secureCookies ?? false));
     app.use('/api/v1/auth',createAccountSecurityRouter(options.identity,options.origin,options.recoveryMailer,options.privacyContact));

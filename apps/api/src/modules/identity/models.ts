@@ -39,7 +39,7 @@ export const Tenant = model('Tenant', tenantSchema);
 const companySchema = new Schema({
   tenantId: { type: Schema.Types.ObjectId, required: true, ref: 'Tenant' },
   name: { type: String, required: true, maxlength: 160 },
-  active: { type: Boolean, default: true },
+  active: { type: Boolean, default: true },version:{type:Number,default:0},
 }, options);
 companySchema.index({ tenantId: 1, _id: 1 });
 export const Company = model('Company', companySchema);
@@ -53,7 +53,7 @@ roleSchema.index({ tenantId: 1, name: 1 }, { unique: true });
 roleSchema.index({ tenantId: 1, key: 1 }, {unique:true,partialFilterExpression:{key:{$type:'string'}}});
 export const Role = model('Role', roleSchema);
 const membershipSchema = new Schema({
-  commercialRevision:{type:Number,default:0},adminVersion:{type:Number,default:0},supervisorId:{type:Schema.Types.ObjectId,default:null},regionIds:[{type:Schema.Types.ObjectId}],
+  commercialRevision:{type:Number,default:0},adminVersion:{type:Number,default:0},consolidatedView:{type:Boolean,default:false},supervisorId:{type:Schema.Types.ObjectId,default:null},regionIds:[{type:Schema.Types.ObjectId}],
   userId: { type: Schema.Types.ObjectId, required: true, ref: 'User' },
   tenantId: { type: Schema.Types.ObjectId, required: true, ref: 'Tenant' },
   companyIds: [{ type: Schema.Types.ObjectId, ref: 'Company' }],

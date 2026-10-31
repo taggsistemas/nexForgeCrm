@@ -19,7 +19,8 @@ async function refresh(account:EngineAccount):Promise<VaultData|null>{
   if(envelope.pendingCount>0){publish({phase:'attention',message:'Há registros offline de outro usuário neste aparelho. Entre com aquele usuário para sincronizá-los ou apague-os em Operação offline.'});return null;}
   await clearVault();
  }
- const current=envelope?.ownerTag===tag?await openVault():null,company=current?.data.snapshot.identity.companyId&&account.companies.some(item=>item.id===current.data.snapshot.identity.companyId)?current.data.snapshot.identity.companyId:account.companies[0]?.id;
+ // The device works on the active branch (first in the list); it only stays on another branch while that one still has records to send.
+ const current=envelope?.ownerTag===tag?await openVault():null,keep=current&&pendingCount(current.data)>0&&account.companies.some(item=>item.id===current.data.snapshot.identity.companyId),company=keep?current!.data.snapshot.identity.companyId:account.companies[0]?.id;
  if(!company)return null;
  let snapshot:OfflineSnapshot;
  try{snapshot=await downloadSnapshot(company,'');}catch(error){if(error instanceof OfflineHttpError&&error.code==='OFFLINE_SCOPE_TOO_LARGE')snapshot=await downloadSnapshot(company,userId);else throw error;}

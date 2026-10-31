@@ -8,6 +8,9 @@ import {profileDescriptions,profileDefinitions,profileKeys,type ProfileKey} from
 import {User,Tenant,Company,Membership,Role,Session} from '../identity/models.js';
 import {hashPassword} from '../identity/security.js';
 import {createUserInput,updateUserInput} from './input.js';
+import {canHaveManyBranches} from '../../../../../packages/contracts/src/branches.js';
+/** Employees work in one branch; only managers/supervisors/direction/administrators may see several, and only they may get the consolidated view. */
+function branchRules(profileKey:string,companyIds:readonly string[],consolidatedView:boolean){if(!canHaveManyBranches(profileKey)&&(companyIds.length>1||consolidatedView))throw new AdministrationInputError();}
 export class AdministrationDenied extends Error {}
 export class AdministrationConflict extends Error {}
 export class AdministrationInputError extends Error {}
@@ -66,7 +69,7 @@ export const administrationService={
       const [user,roles]=await Promise.all([User.findById(member.userId).select('name email active mustChangePassword'),Role.find({tenantId:context.tenantId,_id:{$in:member.roleIds}})]);
       if(!user)continue;
       const key=roles.find(role=>role.key)?.key ?? (String(tenant.primaryAdminId)===String(user._id)?'tenant_admin':null);
-      rows.push({id:String(user._id),name:user.name,email:user.email,active:member.active&&user.active,profileKey:key,profileName:key?profileDefinitions[key].name:roles.map(role=>role.name).join(', '),companyIds:member.companyIds.map(String),supervisedUserIds:member.supervisedUserIds.map(String),regionIds:member.regionIds.map(String),supervisorId:member.supervisorId?String(member.supervisorId):null,version:member.adminVersion,mustChangePassword:user.mustChangePassword,protected:String(user._id)===context.userId||String(user._id)===String(tenant.primaryAdminId)});
+      rows.push({id:String(user._id),name:user.name,email:user.email,active:member.active&&user.active,profileKey:key,profileName:key?profileDefinitions[key].name:roles.map(role=>role.name).join(', '),companyIds:member.companyIds.map(String),supervisedUserIds:member.supervisedUserIds.map(String),regionIds:member.regionIds.map(String),supervisorId:member.supervisorId?String(member.supervisorId):null,consolidatedView:Boolean(member.consolidatedView),version:member.adminVersion,mustChangePassword:user.mustChangePassword,protected:String(user._id)===context.userId||String(user._id)===String(tenant.primaryAdminId)});
     }
     const regions=await Region.find({tenantId:context.tenantId,companyId:{$in:context.companyIds},active:true}).select('name companyId').sort({name:1}).limit(1000);
     return {regions:regions.map(row=>({id:String(row._id),name:row.name,companyId:String(row.companyId)})),items:rows,profiles:profileKeys.map(key=>({key,...profileDefinitions[key],description:profileDescriptions[key]}))};
@@ -75,6 +78,7 @@ export const administrationService={
     await check(context);
     const input=createUserInput.parse(raw);
     if(input.companyIds.some(id=>!context.companyIds.includes(id)))throw new AdministrationDenied();
+    branchRules(input.profileKey,input.companyIds,input.consolidatedView);
     const passwordHash=await hashPassword(input.password);
     try{
       return await mongoose.connection.transaction(async session=>{
@@ -88,7 +92,7 @@ export const administrationService={
         if(!role)throw new AdministrationInputError();
         const [user]=await User.create([{name:input.name,email:input.email,passwordHash,mustChangePassword:true}],{session});
         const fields=await assignment(context,String(user._id),input.profileKey,input.companyIds,input.regionIds??[],input.supervisorId??null,input.supervisedUserIds,session);
-        await Membership.create([{...fields,tenantId:context.tenantId,userId:user._id,companyIds:input.companyIds,roleIds:[role._id],supervisedUserIds:input.supervisedUserIds}],{session});
+        await Membership.create([{...fields,tenantId:context.tenantId,userId:user._id,companyIds:input.companyIds,roleIds:[role._id],supervisedUserIds:input.supervisedUserIds,consolidatedView:input.consolidatedView}],{session});
         await AdministrationAudit.create([{tenantId:context.tenantId,actorId:context.userId,targetId:user._id,action:'user.created',regionIds:fields.regionIds,supervisorId:fields.supervisorId,supervisedUserIds:input.supervisedUserIds,profileKey:input.profileKey,active:true}],{session});
         return {id:String(user._id),name:user.name,email:user.email};
       });
@@ -101,8 +105,14 @@ export const administrationService={
     return mongoose.connection.transaction(async session=>{
       const member=await Membership.findOne({tenantId:context.tenantId,userId}).session(session);
       if(!member)return null;
-      const companies=member.companyIds.map(String);
+      const previousCompanies=member.companyIds.map(String);
+      if(previousCompanies.some(id=>!context.companyIds.includes(id)))throw new AdministrationDenied();
+      // Branch change: only branches the administrator manages, still active in this tenant.
+      const companies=input.companyIds??previousCompanies;
       if(companies.some(id=>!context.companyIds.includes(id)))throw new AdministrationDenied();
+      if(input.companyIds&&await Company.countDocuments({_id:{$in:companies},tenantId:context.tenantId,active:true}).session(session)!==companies.length)throw new AdministrationInputError();
+      const consolidatedView=input.consolidatedView??Boolean(member.consolidatedView);
+      branchRules(input.profileKey,companies,consolidatedView);
       if(input.version!==undefined&&input.version!==member.adminVersion)throw new AdministrationConflict();
       await lockSeats(context.tenantId,session,!member.active&&input.active);
       const profiles=await ensureProfiles(context.tenantId,session);
@@ -111,7 +121,7 @@ export const administrationService={
       if(!role)throw new AdministrationInputError();
       let legacySupervisor:string|null=null;if(input.supervisorId===undefined&&!member.supervisorId&&input.profileKey==='seller'){const parents=await Membership.find({tenantId:context.tenantId,active:true,supervisedUserIds:userId}).session(session).limit(2);if(parents.length>1)throw new AdministrationInputError();legacySupervisor=parents[0]?String(parents[0].userId):null;}
       const fields=await assignment(context,userId,input.profileKey,companies,input.regionIds??(['seller','supervisor','technician','technical_coordinator'].includes(input.profileKey)?member.regionIds.map(String):[]),input.supervisorId!==undefined?input.supervisorId:(['seller','technician'].includes(input.profileKey)?member.supervisorId?String(member.supervisorId):legacySupervisor:null),input.supervisedUserIds,session);
-      await Membership.updateOne({_id:member._id,tenantId:context.tenantId},{$inc:{adminVersion:1},$set:{...fields,active:input.active,roleIds:[role._id],supervisedUserIds:input.supervisedUserIds}},{session,runValidators:true});
+      await Membership.updateOne({_id:member._id,tenantId:context.tenantId},{$inc:{adminVersion:1},$set:{...fields,active:input.active,roleIds:[role._id],supervisedUserIds:input.supervisedUserIds,companyIds:companies,consolidatedView}},{session,runValidators:true});
       if(input.profileKey!=='seller'||!input.active) await Membership.updateMany({tenantId:context.tenantId,supervisedUserIds:userId},{$pull:{supervisedUserIds:userId}},{session});
       await Session.deleteMany({userId,tenantId:context.tenantId},{session});
       await AdministrationAudit.create([{tenantId:context.tenantId,actorId:context.userId,targetId:userId,action:'user.updated',previous:{roleIds:member.roleIds.map(String),active:member.active,regionIds:member.regionIds.map(String),supervisorId:member.supervisorId?String(member.supervisorId):null,supervisedUserIds:member.supervisedUserIds.map(String)},regionIds:fields.regionIds,supervisorId:fields.supervisorId,supervisedUserIds:input.supervisedUserIds,profileKey:input.profileKey,active:input.active}],{session});

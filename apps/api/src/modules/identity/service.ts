@@ -9,6 +9,7 @@ import { credentialsSchema } from '../../infrastructure/credentials.js';
 import type { AccessContext, Permission } from '../../../../../packages/contracts/src/index.js';
 import { Company, Membership, Role, Session, Tenant, User } from './models.js';
 import { hashPassword, newSessionToken, tokenHash, verifyPassword } from './security.js';
+import {canHaveManyBranches} from '../../../../../packages/contracts/src/branches.js';
 const lifetime = 8 * 60 * 60 * 1000;
 let dummyHash: Promise<string> | undefined;
 export interface SessionView {
@@ -35,6 +36,9 @@ async function resolveAccess(userId: string, tenantId: string): Promise<Verified
   if (!companies.length || !roles.length) return null;
   const owner = String(tenant.primaryAdminId) === String(user._id); const granted = owner ? [...allPermissions] : [...new Set(roles.flatMap(role => role.key ? profileDefinitions[role.key].permissions : role.permissions))] as Permission[];
   const keys=roles.flatMap(role=>role.key?[role.key as ProfileKey]:[]);
+  // Consolidated branch view: enabled per user by the administrator, only for multi-branch profiles; the owner always has it.
+  const consolidated=owner||membership.consolidatedView&&keys.some(key=>canHaveManyBranches(key));
+  const effective=(consolidated?[...new Set([...granted,'branch:consolidated'])]:granted.filter(permission=>permission!=='branch:consolidated')) as Permission[];
   const visibility=String(tenant.primaryAdminId)===String(user._id) ? 'company' : profileVisibility(keys);
   const sellerRoles=visibility==='team' ? await Role.find({tenantId:tenant._id,key:'seller'}).select('_id') : [];
   const supervised=visibility==='team' ? await Membership.find({tenantId:tenant._id,active:true,userId:{$in:membership.supervisedUserIds},roleIds:{$in:sellerRoles.map(role=>role._id)}}).select('userId') : [];
@@ -43,13 +47,13 @@ async function resolveAccess(userId: string, tenantId: string): Promise<Verified
   const dataAccess: NonNullable<AccessContext['dataAccess']>={...(technicalManagementVisibility?{technicalManagementVisibility}:{}),visibility,supervisedUserIds:activeSellers.map(item=>String(item._id))};
   return {
     credentialVersion:user.passwordVersion,
-    context: { onboarding:{passwordChangeRequired:user.mustChangePassword,privacyAcceptanceRequired:membership.privacyVersion!==privacyVersion},userId: String(user._id), tenantId: String(tenant._id), companyIds: companies.map(company => String(company._id)), permissions: granted, dataAccess },
+    context: { onboarding:{passwordChangeRequired:user.mustChangePassword,privacyAcceptanceRequired:membership.privacyVersion!==privacyVersion},userId: String(user._id), tenantId: String(tenant._id), companyIds: companies.map(company => String(company._id)), permissions: effective, dataAccess },
     view: {
       security:{mustChangePassword:user.mustChangePassword,privacyAcceptanceRequired:membership.privacyVersion!==privacyVersion},
       user: { id: String(user._id), name: user.name, email: user.email },
       tenant: { id: String(tenant._id), name: tenant.name, slug: tenant.slug },
       companies: companies.map(company => ({ id: String(company._id), name: company.name })),
-      permissions: granted,
+      permissions: effective,
       profiles: roles.map(role=>({key:role.key ?? null,name:role.key?profileDefinitions[role.key].name:role.name})),
     },
   };

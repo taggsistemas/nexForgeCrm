@@ -24,7 +24,7 @@ export function Warehouse({account}:{account:Account}){
   catch(cause){setFormError((cause as Error).message);}finally{setBusy(false);}}
  function history(row:StockBalanceView){setProduct({id:row.productId,label:row.code+' — '+row.description});setMovementPage(1);setTab('movements');}
  return <section className="nf-crm nf-warehouse">
-  <div className="nf-crm-toolbar"><label>Empresa<select value={company} onChange={event=>{setCompany(event.target.value);setPage(1);setMovementPage(1);}}>{account.companies.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+  <div className="nf-crm-toolbar">{account.companies.length>1&&<label>Empresa<select value={company} onChange={event=>{setCompany(event.target.value);setPage(1);setMovementPage(1);}}>{account.companies.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
    {canWrite&&<><button className="nf-primary" onClick={()=>open('entrada')}>Entrada manual</button><button className="nf-secondary" onClick={()=>open('saida')}>Saída manual</button></>}</div>
   {negatives>0&&<p className="nf-warning" role="status">{negatives} item(ns) com saldo negativo por entregas ou peças de OS sem estoque. <button type="button" className="nf-secondary" onClick={()=>{setTab('balances');setFilter('negative');setPage(1);}}>Ver itens</button></p>}
   {error&&!editor&&<p role="alert" className="nf-error">{error}</p>}{notice&&<p role="status" className="nf-admin-success">{notice}</p>}

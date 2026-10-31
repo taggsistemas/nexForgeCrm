@@ -65,7 +65,7 @@ export function Tickets({account}:{account:Account}){
  }
  const record=detail?.record,open=record&&(openTicketStatuses as readonly string[]).includes(record.status);
  return <section className="nf-crm nf-tickets">
-  <div className="nf-crm-toolbar"><label>Empresa<select value={company} disabled={opening||Boolean(detail)} onChange={event=>{setCompany(event.target.value);setPage(1);}}>{account.companies.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+  <div className="nf-crm-toolbar">{account.companies.length>1&&<label>Empresa<select value={company} disabled={opening||Boolean(detail)} onChange={event=>{setCompany(event.target.value);setPage(1);}}>{account.companies.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
    {canOpen&&<button className="nf-primary" onClick={()=>{setFormError('');setDraft({origin:'telefone',criticality:'alto'});setOpening(true);}}>Abrir chamado</button>}{permissions.includes('list:manage')&&<button className="nf-secondary" onClick={()=>setSettingsEditor(settings)}>Configurar criticidade</button>}</div>
   {!opening&&!detail&&error&&<p role="alert" className="nf-error">{error}</p>}{notice&&<p role="status" className="nf-admin-success">{notice}</p>}
   <div className="nf-ticket-counters" aria-label="Chamados abertos por criticidade">{ticketCriticalities.map(key=><button key={key} type="button" className={'nf-ticket-counter is-'+key+(criticality===key?' is-active':'')} aria-pressed={criticality===key} onClick={()=>{setCriticality(criticality===key?'':key);setPage(1);}}><strong>{counts[key]??0}</strong><span>{label(key)}</span></button>)}</div>

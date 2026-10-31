@@ -68,3 +68,5 @@
 - Indicator drill-downs open in an accessible modal (read-only view, at the user's request); editable lists and search stay in-page.
 
 - Every API request is recorded in the activity trail (CrmActivityTrail, written after the response, append-only, TTL 365 days) with actor, tenant/company, route, entity ids, result and the sanitized body of changes. Never store passwords, tokens, cookies, keys or file contents in it; only the TAGG master session may read it (docs/trail.md).
+
+- Branches are the tenant's companies; every business query stays scoped to one verified branch. Only tenant_admin/manager/supervisor/director may be linked to several branches or receive the consolidated view (membership.consolidatedView gives the synthetic branch:consolidated permission); enforce it in the backend on create and update. The consolidated report covers only the user's live, active branches, hides cost-derived values without cost:read and never invents cost. Branch expenses are archived, never deleted.

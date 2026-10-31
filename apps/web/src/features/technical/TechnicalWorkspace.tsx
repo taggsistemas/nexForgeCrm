@@ -91,7 +91,7 @@ export function TechnicalWorkspace({account}:{account:Account}){
   }catch(cause){setError((cause as Error).message);}finally{setBusy(false);}
  }
  return <section className="nf-crm nf-technical">
-  <div className="nf-crm-toolbar"><label>Empresa<select disabled={Boolean(editor)} value={company} onChange={event=>{setCompany(event.target.value);setPage(1);}}>{account.companies.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
+  <div className="nf-crm-toolbar">{account.companies.length>1&&<label>Empresa<select disabled={Boolean(editor)} value={company} onChange={event=>{setCompany(event.target.value);setPage(1);}}>{account.companies.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}</select></label>}
    <label>Dia do roteiro<input type="date" required value={date} onChange={event=>{if(event.target.value){setDate(event.target.value);setPage(1);}}}/></label>
    <button className="nf-secondary" disabled={loading||busy} onClick={()=>setRefresh(value=>value+1)}>Atualizar roteiro</button>{manage&&<button className="nf-primary" onClick={newOrder}>Nova OS</button>}</div>
   <p className="nf-muted">Ordens de serviço por horário, com atendimentos abertos sempre visíveis. Tempo de atendimento, horas trabalhadas, deslocamento e horas faturáveis são registros separados; check-in/out não gera cobrança.</p>

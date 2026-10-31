@@ -86,7 +86,7 @@ export function Agenda({account}:{account:Account}){
  }
  const cellDays=Array.from({length:view==='day'?1:view==='week'?7:42},(_,index)=>addCalendarDays(range.startDate,index));
  return <section className="nf-crm nf-agenda">
-  <div className="nf-crm-toolbar"><label>Empresa<select value={company} disabled={Boolean(editor)||opening} onChange={event=>{setCompany(event.target.value);setOwnerId('');resetPage();}}>{account.companies.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>{canWrite&&<button className="nf-primary" onClick={()=>newActivity()}>Nova atividade</button>}</div>
+  <div className="nf-crm-toolbar">{account.companies.length>1&&<label>Empresa<select value={company} disabled={Boolean(editor)||opening} onChange={event=>{setCompany(event.target.value);setOwnerId('');resetPage();}}>{account.companies.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}{canWrite&&<button className="nf-primary" onClick={()=>newActivity()}>Nova atividade</button>}</div>
   {!editor&&error&&<p className="nf-error" role="alert">{error}</p>}{notice&&<p className="nf-admin-success" role="status">{notice}</p>}
   <section className="nf-panel">
    <div className="nf-section-heading"><h2>Agenda comercial</h2><div className="nf-agenda-switch" aria-label="Visualização da agenda">{(['day','week','month'] as const).map(item=><button key={item} aria-pressed={view===item} className={view===item?'nf-primary':'nf-secondary'} onClick={()=>{setView(item);resetPage();}}>{item==='day'?'Dia':item==='week'?'Semana':'Mês'}</button>)}</div></div>

@@ -25,7 +25,7 @@ export function CompanyData({account}:{account:Account}){
   try{const data=await supplyCall(company,'/company-profile',{method:'PUT',body:JSON.stringify({...fields,purchaseApprovalLimitCents:limit})});setRecord(data.record);setDraft(null);setNotice('Dados da empresa salvos. Os próximos PDFs já usam estas informações.');setRefresh(value=>value+1);}
   catch(cause){setFormError((cause as Error).message);}finally{setBusy(false);}}
  return <section className="nf-crm nf-company-data">
-  <div className="nf-crm-toolbar"><label>Empresa<select value={company} onChange={event=>setCompany(event.target.value)}>{account.companies.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label><button className="nf-primary" disabled={!record} onClick={open}>Editar dados da empresa</button></div>
+  <div className="nf-crm-toolbar">{account.companies.length>1&&<label>Empresa<select value={company} onChange={event=>setCompany(event.target.value)}>{account.companies.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}<button className="nf-primary" disabled={!record} onClick={open}>Editar dados da empresa</button></div>
   {error&&<p role="alert" className="nf-error">{error}</p>}{notice&&<p role="status" className="nf-admin-success">{notice}</p>}
   {!record?<p role="status">Carregando…</p>:<section className="nf-panel"><div className="nf-company-card">{record.logo?<img src={record.logo} alt="Logotipo da empresa"/>:<span className="nf-muted">Sem logotipo</span>}
    <div><h2>{record.tradeName||record.legalName||'Dados ainda não preenchidos'}</h2>{record.tradeName&&record.legalName!==record.tradeName&&<p>{record.legalName}</p>}

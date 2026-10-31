@@ -237,6 +237,14 @@ Decisões de Giovanni: pedido de venda a partir de proposta aceita ou direto, se
 - [x] Consulta exclusiva da TAGG no portal master com filtros, detalhes e exportação Excel.
 - [ ] Incluir prazo e finalidade do rastreamento no contrato dos clientes (jurídico).
 
+## Filiais e resultado consolidado (30/10/2026)
+
+- [x] Cadastro de filiais pelo administrador, com cópia opcional de catálogo e tabela geral; desativação sem apagar dados.
+- [x] Seletor de filial ativa no topo; módulos mostram só a filial escolhida; perfis operacionais limitados a uma filial no servidor.
+- [x] Gestores (Gerencial, Supervisor, Direção, Admin) com várias filiais e visão consolidada ativada pelo administrador.
+- [x] Resultado das filiais: faturado, custo, margem, despesas, lucro/prejuízo, pedidos, a faturar, compras e estoque por filial, com gráficos e Excel; despesas mensais por filial.
+- [ ] Validar com o cliente as categorias de despesas e se outras tabelas de preço devem ser copiadas entre filiais.
+
 ## Próxima etapa — 15. Homologação e piloto
 
 - [ ] Executar testes integrados e ponta a ponta do roteiro T01–T08 (T01 por cadastro manual).

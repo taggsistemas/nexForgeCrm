@@ -1,0 +1,98 @@
+import {afterAll,beforeAll,describe,expect,it} from 'vitest';
+import mongoose from 'mongoose';
+import {randomUUID} from 'node:crypto';
+import request from 'supertest';
+import {createApp} from '../../apps/api/src/app.js';
+import {initializeClientModels,platformClients} from '../../apps/api/src/modules/platform/clients.js';
+import {PlatformAdmin} from '../../apps/api/src/modules/platform/models.js';
+import {AdministrationAudit} from '../../apps/api/src/modules/administration/models.js';
+import {administrationService} from '../../apps/api/src/modules/administration/service.js';
+import {identityService} from '../../apps/api/src/modules/identity/service.js';
+import {hashPassword} from '../../apps/api/src/modules/identity/security.js';
+import {Party,initializeRelationshipModels} from '../../apps/api/src/modules/relationships/models.js';
+import {catalogService} from '../../apps/api/src/modules/catalog/service.js';
+import {CatalogProduct,PriceTable,initializeCatalogModels} from '../../apps/api/src/modules/catalog/models.js';
+import {initializeOpportunityModels} from '../../apps/api/src/modules/opportunities/models.js';
+import {initializeTechnicalModels} from '../../apps/api/src/modules/technical/models.js';
+import {initializeTicketModels} from '../../apps/api/src/modules/tickets/models.js';
+import {orderService} from '../../apps/api/src/modules/orders/service.js';
+import {initializeOrderModels} from '../../apps/api/src/modules/orders/models.js';
+import {initializeSupplyModels} from '../../apps/api/src/modules/supply/models.js';
+import {initializeAccountSecurityModels} from '../../apps/api/src/modules/account-security/models.js';
+import {branchService,consolidatedReport,expenseService} from '../../apps/api/src/modules/branches/service.js';
+import {initializeBranchModels} from '../../apps/api/src/modules/branches/models.js';
+import {addCalendarDays,dateParts} from '../../packages/contracts/src/agenda.js';
+import {customerRegistrationFixture} from '../fixtures/customer.js';
+import {prepareAccount} from '../fixtures/ready-account.js';
+type Login=NonNullable<Awaited<ReturnType<typeof identityService.login>>>;
+const uri=process.env.MONGODB_TEST_URI,database='nexforge_crm_test_'+randomUUID().replaceAll('-',''),origin='http://localhost:5173',password='branches-test-password';
+const app=createApp({origin,databaseReady:()=>true,identity:identityService}),headers=(login:Login)=>({Origin:origin,Cookie:'nf_session='+login.token});
+const today=dateParts(new Date(),'America/Sao_Paulo').date,thisMonth=today.slice(0,7);
+let admin:Login,branchA:string,branchB:string,productA:string;
+const login=async(email:string)=>(await identityService.login(email,password))!;
+const user=async(name:string,profileKey:string,companyIds:string[],extra:Record<string,unknown>={})=>{const row=await administrationService.create(admin.context,{name,email:name+'@example.invalid',password,profileKey,companyIds,...extra});await prepareAccount(row.email);return login(row.email);};
+/** One approved customer, one confirmed order and one invoice in a branch. */
+async function sale(company:string,productId:string,quantity:string,unitPriceCents:number,invoiceCents:number){
+ const customer=String((await Party.create({tenantId:admin.context.tenantId,companyId:company,ownerId:admin.context.userId,kind:'customer',name:'Cliente '+randomUUID().slice(0,6),stage:'qualificado',qualificationState:'approved',customerType:'atacado',commercial:{creditLimitCents:1e9,paymentMethods:['pix'],paymentTermDays:[0]},address:{country:'Brasil'}}))._id);
+ const created=await orderService.createDirect(admin.context,company,{partyId:customer,items:[{productId,quantity,unitPriceCents}],expectedDeliveryDate:addCalendarDays(today,3),paymentMethod:'pix',paymentTermDays:[0]});
+ let order=await orderService.act(admin.context,company,created.id,'submit',{version:0});expect(order.status).toBe('confirmado');
+ order=await orderService.registerInvoice(admin.context,company,created.id,{version:order.version,number:'NF'+randomUUID().slice(0,6),issueDate:today,amountCents:invoiceCents});return order;
+}
+describe.skipIf(!uri)('branches: isolated data per branch, multi-branch managers and a consolidated profit view',()=>{
+ beforeAll(async()=>{
+  await mongoose.connect(uri!,{dbName:database,serverSelectionTimeoutMS:10000});await Promise.all([initializeClientModels(),initializeRelationshipModels(),initializeCatalogModels(),initializeOpportunityModels(),initializeTechnicalModels(),initializeTicketModels(),initializeOrderModels(),initializeSupplyModels(),initializeBranchModels(),initializeAccountSecurityModels(),AdministrationAudit.init(),PlatformAdmin.init()]);
+  const master=await PlatformAdmin.create({name:'Master',email:'branches-master@example.invalid',passwordHash:await hashPassword(password)});
+  const created=await platformClients.create({...customerRegistrationFixture,name:'branches-tenant',slug:'branches-tenant',companyName:'Matriz',adminName:'branches-admin',adminEmail:'branches-admin@example.invalid',adminPassword:password},String(master._id));await prepareAccount(created.admin!.email);
+  admin=await login(created.admin!.email);branchA=admin.context.companyIds[0]!;
+  const base={packaging:'unit',components:[],variableWeight:false,estimatedWeightGrams:null,ncm:'',cest:'',deliveryDays:5};
+  productA=(await catalogService.saveProduct(admin.context,branchA,null,{...base,description:'Ordenhadeira',kind:'product',unit:'pc',quantityDecimals:0})).record.id;
+  await catalogService.saveTable(admin.context,branchA,null,{name:'Geral',scope:'global',entries:[{productId:productA,priceCents:100000}]});
+  await catalogService.saveCost(admin.context,branchA,productA,{costCents:60000,costVersion:0});
+ },120000);
+ afterAll(async()=>{try{if(mongoose.connection.name===database)await mongoose.connection.dropDatabase();}finally{await mongoose.disconnect();}});
+ it('lets the administrator create a branch copying the catalog and keeps employees inside their own branch',async()=>{
+  const seller=await user('br-seller','seller',[branchA]);
+  await expect(branchService.create(seller.context,{name:'Filial Ponta Grossa'})).rejects.toThrow();
+  const created=await branchService.create(admin.context,{name:'Filial Ponta Grossa',copyCatalogFrom:branchA});branchB=created.id;expect(created.copiedProducts).toBe(1);
+  await expect(branchService.create(admin.context,{name:'filial ponta grossa'})).rejects.toThrow('DUPLICATE_NAME');
+  const copied=(await CatalogProduct.findOne({companyId:branchB}))!;expect(copied).toMatchObject({code:(await CatalogProduct.findById(productA))!.code,costCents:60000});expect(String(copied._id)).not.toBe(productA);
+  expect((await PriceTable.findOne({companyId:branchB}))!.entries.map(entry=>[String(entry.productId),entry.priceCents])).toEqual([[String(copied._id),100000]]);
+  admin=await login('branches-admin@example.invalid');expect(admin.context.companyIds).toEqual(expect.arrayContaining([branchA,branchB]));
+  expect((await request(app).get('/api/v1/companies/'+branchB+'/catalog/products').set(headers(seller))).status).toBe(403);
+  expect((await request(app).get('/api/v1/companies/'+branchA+'/catalog/products').set(headers(seller))).status).toBe(200);
+  expect((await request(app).get('/api/v1/branches').set(headers(seller))).body.items.map((item:{id:string})=>item.id)).toEqual([branchA]);
+  expect((await request(app).get('/api/v1/branches').set(headers(admin))).body.items).toHaveLength(2);
+ },60000);
+ it('allows several branches and the consolidated view only for managers, supervisors, direction and administrators',async()=>{
+  await expect(user('br-tech','technician',[branchA,branchB])).rejects.toThrow();await expect(user('br-finance-2','finance',[branchA],{consolidatedView:true})).rejects.toThrow();
+  const manager=await user('br-manager','manager',[branchA,branchB],{consolidatedView:true}),plain=await user('br-manager-plain','manager',[branchA,branchB]);
+  expect(manager.context.permissions).toContain('branch:consolidated');expect(plain.context.permissions).not.toContain('branch:consolidated');
+  const rows=(await administrationService.list(admin.context)).items,row=rows.find(item=>item.email==='br-seller@example.invalid')!;
+  await expect(administrationService.update(admin.context,row.id,{version:row.version,profileKey:'seller',active:true,companyIds:[branchA,branchB]})).rejects.toThrow();
+  await administrationService.update(admin.context,row.id,{version:row.version,profileKey:'seller',active:true,companyIds:[branchB]});
+  const moved=await login('br-seller@example.invalid');expect(moved.context.companyIds).toEqual([branchB]);
+  expect((await administrationService.list(admin.context)).items.find(item=>item.email==='br-manager@example.invalid')).toMatchObject({consolidatedView:true,companyIds:[branchA,branchB]});
+ },60000);
+ it('records expenses per branch and computes revenue, cost, expenses and profit or loss for each branch the user may see',async()=>{
+  const finance=await user('br-finance','finance',[branchA]),productB=String((await CatalogProduct.findOne({companyId:branchB}))!._id);
+  await expenseService.create(finance.context,branchA,{month:thisMonth,category:'aluguel',description:'Aluguel do galpão',amountCents:50000});
+  await expect(expenseService.create(finance.context,branchB,{month:thisMonth,category:'aluguel',description:'Outra filial',amountCents:1})).rejects.toThrow();
+  await expenseService.create(admin.context,branchB,{month:thisMonth,category:'pessoal',description:'Folha',amountCents:200000});
+  const archived=await expenseService.create(admin.context,branchB,{month:thisMonth,category:'outros',description:'Lançado errado',amountCents:999999});await expenseService.update(admin.context,branchB,archived.id,{version:0},true);
+  await sale(branchA,productA,'2',100000,200000);await sale(branchB,productB,'1',100000,50000);
+  const manager=await login('br-manager@example.invalid'),report=await consolidatedReport(manager.context,{from:thisMonth,to:thisMonth});
+  const a=report.branches.find(item=>item.companyId===branchA)!,b=report.branches.find(item=>item.companyId===branchB)!;
+  expect(a).toMatchObject({revenueCents:200000,cogsCents:120000,grossMarginCents:80000,marginPercent:40,expensesCents:50000,resultCents:30000,confirmedCount:1});
+  expect(b).toMatchObject({revenueCents:50000,cogsCents:30000,grossMarginCents:20000,expensesCents:200000,resultCents:-180000,backlogCents:50000});
+  expect(report.totals).toMatchObject({revenueCents:250000,resultCents:-150000});expect(report.months).toEqual([thisMonth]);expect(a.months[0]).toMatchObject({month:thisMonth,resultCents:30000});
+  const supervisor=await user('br-supervisor','supervisor',[branchA,branchB],{consolidatedView:true}),limited=await consolidatedReport(supervisor.context,{from:thisMonth,to:thisMonth});
+  expect(limited.costs).toBe(false);expect(limited.branches[0]).toMatchObject({cogsCents:null,resultCents:null,stockValueCents:null});
+  await expect(consolidatedReport(finance.context,{from:thisMonth,to:thisMonth})).rejects.toThrow();
+  expect((await request(app).get('/api/v1/branches/consolidated?from=2020-01&to=2023-01').set(headers(manager))).status).toBe(400);
+  expect((await request(app).get('/api/v1/branches/consolidated?from='+thisMonth+'&to='+thisMonth).set(headers(manager))).body.branches).toHaveLength(2);
+  const single=await user('br-manager-a','manager',[branchA],{consolidatedView:true});expect((await consolidatedReport(single.context,{from:thisMonth,to:thisMonth})).branches.map(item=>item.companyId)).toEqual([branchA]);
+  const branches=await branchService.list(admin.context),last=branches.items.find(item=>item.id===branchB)!;await branchService.update(admin.context,branchB,{version:last.version,active:false});
+  const other=(await branchService.list(admin.context)).items.find(item=>item.id===branchA)!;await expect(branchService.update(admin.context,branchA,{version:other.version,active:false})).rejects.toThrow('LAST_BRANCH');
+  expect((await consolidatedReport((await login('br-manager@example.invalid')).context,{from:thisMonth,to:thisMonth})).branches.map(item=>item.companyId)).toEqual([branchA]);
+ },90000);
+});

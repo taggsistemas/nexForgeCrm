@@ -44,7 +44,7 @@ export function Indicators({account}:{account:Account}){
  }
  const views=indicatorViews.filter(item=>item==='gerencial'?commercial&&technical:item==='comercial'?commercial:technical);
  return <section className="nf-crm nf-indicators">
-  <div className="nf-crm-toolbar"><label>Empresa<select value={company} onChange={event=>setCompany(event.target.value)}>{account.companies.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+  <div className="nf-crm-toolbar">{account.companies.length>1&&<label>Empresa<select value={company} onChange={event=>setCompany(event.target.value)}>{account.companies.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
    <div role="tablist" aria-label="Visão dos indicadores">{views.map(item=><button key={item} type="button" role="tab" aria-selected={view===item} className={view===item?'nf-primary':'nf-secondary'} onClick={()=>setView(item)}>{indicatorViewNames[item]}</button>)}</div>
    <button type="button" className="nf-secondary" disabled={!report||loading} onClick={exportCsv}>Exportar CSV</button></div>
   <section className="nf-panel"><div className="nf-admin-grid nf-indicator-filters">

@@ -27,7 +27,7 @@ export function Suppliers({account}:{account:Account}){
   try{await supplyCall(company,'/suppliers'+(editor.row?'/'+editor.row.id:''),{method:editor.row?'PATCH':'POST',body:JSON.stringify({...draft,...(editor.row?{version:editor.row.version}:{})})});setEditor(null);setNotice('Fornecedor salvo.');setRefresh(value=>value+1);}
   catch(cause){setFormError((cause as Error).message);}finally{setBusy(false);}}
  return <section className="nf-crm nf-suppliers">
-  <div className="nf-crm-toolbar"><label>Empresa<select value={company} onChange={event=>{setCompany(event.target.value);setPage(1);}}>{account.companies.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>{canWrite&&<button className="nf-primary" onClick={()=>open()}>Novo fornecedor</button>}</div>
+  <div className="nf-crm-toolbar">{account.companies.length>1&&<label>Empresa<select value={company} onChange={event=>{setCompany(event.target.value);setPage(1);}}>{account.companies.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}{canWrite&&<button className="nf-primary" onClick={()=>open()}>Novo fornecedor</button>}</div>
   {error&&!editor&&<p role="alert" className="nf-error">{error}</p>}{notice&&<p role="status" className="nf-admin-success">{notice}</p>}
   <section className="nf-panel"><div className="nf-section-heading"><h2>Fornecedores</h2><span>{total} fornecedor(es)</span></div>
    <form className="nf-filter-bar" onSubmit={event=>{event.preventDefault();setSearch(searchDraft.trim());setPage(1);}}><label>Situação<select value={active} onChange={event=>{setActive(event.target.value);setPage(1);}}><option value="true">Ativos</option><option value="false">Inativos</option><option value="all">Todos</option></select></label>

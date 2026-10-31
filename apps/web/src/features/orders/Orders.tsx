@@ -125,7 +125,7 @@ export function Orders({account}:{account:Account}){
  }
  const record=detail?.record;
  return <section className="nf-crm nf-orders">
-  <div className="nf-crm-toolbar"><label>Empresa<select value={company} disabled={Boolean(editor||detail)} onChange={event=>{setCompany(event.target.value);setPage(1);}}>{account.companies.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+  <div className="nf-crm-toolbar">{account.companies.length>1&&<label>Empresa<select value={company} disabled={Boolean(editor||detail)} onChange={event=>{setCompany(event.target.value);setPage(1);}}>{account.companies.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
    {permissions.includes('order:write')&&<button className="nf-primary" onClick={()=>openEditor()}>Novo pedido</button>}</div>
   {!editor&&!detail&&error&&<p role="alert" className="nf-error">{error}</p>}{!detail&&notice&&<p role="status" className="nf-admin-success">{notice}</p>}
   <section className="nf-panel"><div className="nf-section-heading"><h2>Pedidos de venda e serviço</h2><span>{total} pedido(s)</span></div>

@@ -135,6 +135,12 @@
       "symbol": "router.post('/clients'"
     },
     {
+      "id": "crm:platform:endpoint:admin-password",
+      "kind": "endpoint",
+      "source": "apps/api/src/modules/platform/router.ts",
+      "symbol": "router.patch('/clients/:id/admin/password'"
+    },
+    {
       "id": "crm:platform:endpoint:clients-status",
       "kind": "endpoint",
       "source": "apps/api/src/modules/platform/router.ts",
@@ -2167,6 +2173,18 @@
       "kind": "test",
       "source": "tests/e2e/branches.spec.ts",
       "symbol": "switches the active branch"
+    },
+    {
+      "id": "crm:platform:endpoint:matrix-search",
+      "kind": "endpoint",
+      "source": "apps/api/src/modules/platform/router.ts",
+      "symbol": "router.get('/clients/matrices'"
+    },
+    {
+      "id": "crm:platform:endpoint:branch-create",
+      "kind": "endpoint",
+      "source": "apps/api/src/modules/platform/router.ts",
+      "symbol": "router.post('/clients/:id/branches'"
     }
   ],
   "edges": [
@@ -4424,6 +4442,21 @@
       "from": "crm:branches:e2e",
       "to": "apps/web/src/features/branches/BranchResults.tsx",
       "kind": "tests"
+    },
+    {
+      "from": "crm:platform:endpoint:admin-password",
+      "to": "tests/integration/platform.test.ts",
+      "relation": "tested_by"
+    },
+    {
+      "from": "crm:platform:endpoint:matrix-search",
+      "to": "tests/integration/platform.test.ts",
+      "relation": "tested_by"
+    },
+    {
+      "from": "crm:platform:endpoint:branch-create",
+      "to": "tests/integration/platform.test.ts",
+      "relation": "tested_by"
     }
   ]
 }

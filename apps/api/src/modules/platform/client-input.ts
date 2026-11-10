@@ -23,6 +23,13 @@ export const customerRegistrationSchema = z.object({
   }).transform(value => ({ ...value, postalCode: ['BR','BRASIL','BRAZIL'].includes(value.country.toUpperCase()) ? digits(value.postalCode) : value.postalCode })),
   contract: z.object({ start: date, end: date }).strict().refine(value => value.end >= value.start, { message: 'O fim do contrato deve ser igual ou posterior ao início.', path: ['end'] }),
 }).strict();
+export const newBranchSchema = z.object({
+  name: text(160),
+  companyName: text(160),
+  taxId: z.string().trim().max(30).transform(normalizeTaxId)
+    .refine(value => value.length === 14 && validTaxId(value), 'Informe um CNPJ válido.'),
+}).strict();
+
 export const newClientSchema = customerRegistrationSchema.extend({
   subscription:subscriptionInput.default({mode:'paid',licenseLimit:25,baseMonthlyCents:null,extraSeatMonthlyCents:null}),
   name: text(160), slug: text(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),

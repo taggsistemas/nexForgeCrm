@@ -11,3 +11,76 @@ test('master manages contracted seats and trial conversion through a modal',asyn
 test('expired trial is explained after credential submission',async({page})=>{
  await page.route('**/api/v1/auth/session',route=>route.fulfill({status:401,json:{}}));await page.route('**/api/v1/auth/login',route=>route.fulfill({status:403,json:{code:'TRIAL_EXPIRED'}}));await page.goto('/');await page.getByLabel('E-mail',{exact:true}).fill('trial@example.invalid');await page.getByLabel('Senha',{exact:true}).fill('only-synthetic-password');await page.getByRole('button',{name:'Entrar no CRM',exact:true}).click();await expect(page.getByRole('alert')).toContainText('30 dias terminou');
 });
+test('master sets a temporary password for the selected client administrator', async ({ page }) => {
+  const id = 'a'.repeat(24);
+  const newPassword = 'synthetic-temporary-password';
+  let payload: unknown;
+  await page.route('**/api/v1/taggmaster/session', route => route.fulfill({
+    json: { admin: { id: 'master', name: 'Master', email: 'master@example.invalid' } },
+  }));
+  await page.route('**/api/v1/taggmaster/clients?*', route => route.fulfill({
+    json: {
+      items: [{ id, name: 'Empresa Teste', slug: 'empresa-teste', companyName: 'Empresa Teste', active: true,
+        canResetAdminPassword: true, admin: { name: 'Admin', email: 'admin@example.invalid' },
+        createdAt: new Date().toISOString() }],
+      total: 1, page: 1, pageSize: 20,
+    },
+  }));
+  await page.route('**/api/v1/taggmaster/clients/' + id + '/admin/password', async route => {
+    expect(route.request().method()).toBe('PATCH');
+    payload = route.request().postDataJSON();
+    await route.fulfill({ status: 204 });
+  });
+
+  await page.goto('/taggmaster');
+  await page.getByRole('button', { name: 'Redefinir senha do administrador', exact: true }).click();
+  const modal = page.getByRole('dialog', { name: 'Redefinir senha do administrador' });
+  await expect(modal).toContainText('admin@example.invalid');
+  await modal.locator('input[name="newPassword"]').fill(newPassword);
+  const confirmation = modal.locator('input[name="confirmPassword"]');
+  await confirmation.fill('different-test-password');
+  const submit = modal.getByRole('button', { name: 'Redefinir senha', exact: true });
+  await submit.click();
+  await expect(modal.getByRole('alert')).toBeVisible();
+  expect(payload).toBeUndefined();
+  await confirmation.fill(newPassword);
+  await submit.click();
+  await expect(modal).not.toBeVisible();
+  expect(payload).toEqual({ newPassword });
+});
+test('master searches a matrix and registers a branch under the selected client', async ({ page }) => {
+  const matrixId = 'a'.repeat(24);
+  let branchRequest: unknown;
+  await page.route('**/api/v1/taggmaster/session', route => route.fulfill({
+    json: { admin: { id: 'master', name: 'Master', email: 'master@example.invalid' } },
+  }));
+  await page.route('**/api/v1/taggmaster/clients?*', route => route.fulfill({
+    json: { items: [], total: 0, page: 1, pageSize: 20 },
+  }));
+  await page.route('**/api/v1/taggmaster/clients/matrices?*', route => {
+    const search = new URL(route.request().url()).searchParams.get('search');
+    return route.fulfill({ json: {
+      items: search === '11.222' ? [{ id: matrixId, name: 'Matriz Teste', taxId: '11222333000181' }] : [],
+    } });
+  });
+  await page.route('**/api/v1/taggmaster/clients/' + matrixId + '/branches', async route => {
+    expect(route.request().method()).toBe('POST');
+    branchRequest = route.request().postDataJSON();
+    await route.fulfill({ status: 201, json: { branch: { id: 'b'.repeat(24), name: 'Filial Norte' } } });
+  });
+
+  await page.goto('/taggmaster');
+  await page.getByRole('button', { name: '+ Nova empresa', exact: true }).click();
+  const modal = page.getByRole('dialog', { name: 'Nova empresa' });
+  await modal.getByLabel('Tipo de empresa').selectOption('branch');
+  const submit = modal.getByRole('button', { name: 'Cadastrar filial' });
+  await expect(submit).toBeDisabled();
+  await modal.getByLabel('Buscar matriz por CNPJ ou nome').fill('11.222');
+  await modal.getByRole('button', { name: 'Matriz Teste · 11.222.333/0001-81' }).click();
+  await modal.getByLabel('Nome fantasia', { exact: true }).fill('Filial Norte');
+  await modal.getByLabel('Razão social', { exact: true }).fill('Empresa Teste Ltda');
+  await modal.getByLabel('CNPJ da filial', { exact: true }).fill('11222333000262');
+  await submit.click();
+  await expect(modal).not.toBeVisible();
+  expect(branchRequest).toEqual({ name: 'Filial Norte', companyName: 'Empresa Teste Ltda', taxId: '11.222.333/0002-62' });
+});

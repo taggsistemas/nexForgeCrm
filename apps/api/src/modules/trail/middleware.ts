@@ -33,5 +33,5 @@ async function record(req:Parameters<RequestHandler>[0],res:Parameters<RequestHa
  await ActivityTrail.create({at,kind,actorType,actorId:actorId&&objectId.test(actorId)?actorId:null,identifier,tenantId:tenantId&&objectId.test(tenantId)?tenantId:null,companyId:companyId&&objectId.test(companyId)?companyId:null,
   method:req.method,route,path,entityIds:ids.filter(id=>id!==companyId),status:res.statusCode,outcome:trailOutcome(res.statusCode),errorCode:String(res.locals.trailCode??'').slice(0,120),
   ip:String(req.ip??req.socket.remoteAddress??'').slice(0,80),userAgent:String(req.get('user-agent')??'').slice(0,300),durationMs:Date.now()-started,
-  query:Object.keys(req.query??{}).length?sanitizeForTrail(req.query):null,body:kind==='consulta'||!body?null:sanitizeForTrail(body),expiresAt:new Date(at.valueOf()+trailRetentionDays*86400000)});
+  query:Object.keys(req.query??{}).length?sanitizeForTrail(req.query):null,body:kind==='consulta'||!body||/^\/api\/v1\/taggmaster\/clients\/:id\/admin\/password\/?$/i.test(route)?null:sanitizeForTrail(body),expiresAt:new Date(at.valueOf()+trailRetentionDays*86400000)});
 }

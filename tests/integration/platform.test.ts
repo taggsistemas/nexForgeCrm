@@ -16,11 +16,32 @@ function setup(authorized = false) {
   const clients: PlatformClients = {
     list: vi.fn().mockResolvedValue({ items: [], page: 1, total: 0, pageSize: 20 }),
     create: vi.fn().mockResolvedValue({ id: 'a'.repeat(24), name: input.name, slug: input.slug, active: true, companyName: input.companyName, admin: { name: input.adminName, email: input.adminEmail }, createdAt: new Date().toISOString() }),
+    searchMatrices: vi.fn(), createBranch: vi.fn(), resetAdminPassword: vi.fn().mockResolvedValue(true),
     setSubscription:vi.fn(),setActive: vi.fn().mockResolvedValue({ id: 'a'.repeat(24), active: false }),
   };
   return { auth, clients, app: createApp({ origin, databaseReady: () => true, secureCookies: true, platform: { auth, clients } }) };
 }
 describe('Tagg Master HTTP boundary', () => {
+  it('restricts administrator password resets to the platform session and returns an empty response', async () => {
+    const { app, clients } = setup(true);
+    const id = 'a'.repeat(24);
+    const path = '/api/v1/taggmaster/clients/' + id + '/admin/password';
+    const newPassword = 'temporary-test-password';
+    const send = (cookie: string, requestOrigin: string, body: object) =>
+      request(app).patch(path).set('Origin', requestOrigin).set('Cookie', cookie).send(body);
+    const masterCookie = 'nf_master_session=' + token;
+    expect((await send('nf_session=' + token, origin, { newPassword })).status).toBe(401);
+    expect((await send(masterCookie, 'https://other.example.invalid', { newPassword })).status).toBe(403);
+    expect((await send(masterCookie, origin, { newPassword: 'short' })).status).toBe(400);
+    expect((await send(masterCookie, origin, { newPassword, userId: id })).status).toBe(400);
+    expect(clients.resetAdminPassword).not.toHaveBeenCalled();
+
+    const response = await send(masterCookie, origin, { newPassword });
+    expect(response.status).toBe(204);
+    expect(response.text).toBe('');
+    expect(clients.resetAdminPassword).toHaveBeenCalledWith(id, newPassword, admin.id);
+  });
+
   it('refuses a tenant cookie and forged master headers', async () => {
     const { app, auth, clients } = setup(true);
     const response = await request(app).get('/api/v1/taggmaster/clients').set('Cookie', 'nf_session=' + token).set('x-role', 'taggmaster').set('x-user-id', admin.id);

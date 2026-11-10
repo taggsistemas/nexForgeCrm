@@ -121,3 +121,15 @@ Consulta automática de CEP brasileiro via HTTPS ao ViaCEP (https://viacep.com.b
 
 ## Sessão única do master
 Novo login master invalida o token anterior no MongoDB. O painel verifica validade periodicamente e retorna ao login quando a sessão perde validade. Sessões anteriores à atualização exigem entrar novamente; não recriar o master nem executar bootstrap para isso.
+
+## Redefinição da senha do administrador
+
+Em **Empresas clientes**, use **Redefinir senha do administrador** na linha da empresa. O formulário identifica a conta principal e exige confirmação da senha temporária de pelo menos 12 caracteres. A alteração encerra as sessões da conta e exige troca no próximo acesso.
+
+A rota `PATCH /api/v1/taggmaster/clients/:id/admin/password` requer sessão Master e origem autorizada. O servidor identifica o administrador principal pelo cadastro do cliente e verifica o vínculo ativo. O evento `client.admin.password.reset` registra o operador, o cliente e a conta afetada.
+
+## Cadastro de matriz ou filial
+
+Em **Empresas clientes → Nova empresa**, selecione **Matriz** para criar uma organização com contrato e administrador. Em **Filial**, busque uma matriz ativa por nome fantasia, código interno ou CNPJ, com ou sem máscara. Escolha um resultado, informe nome fantasia, razão social e CNPJ válido da filial e salve. A filial fica listada sob a matriz.
+
+A filial usa o mesmo tenant, contrato e limite de licenças da matriz. A criação adiciona a filial aos vínculos dos administradores e registra o CNPJ em Dados da empresa. Os demais acessos são atribuídos na gestão de usuários. As rotas `GET /api/v1/taggmaster/clients/matrices?search=...` e `POST /api/v1/taggmaster/clients/:id/branches` requerem sessão Master.

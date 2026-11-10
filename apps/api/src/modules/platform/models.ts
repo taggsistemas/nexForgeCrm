@@ -21,7 +21,9 @@ const auditSchema = new Schema({
   subscriptionBefore:{type:Schema.Types.Mixed},subscriptionAfter:{type:Schema.Types.Mixed},
   adminId: { type: Schema.Types.ObjectId, required: true, ref: 'PlatformAdmin' },
   tenantId: { type: Schema.Types.ObjectId, required: true, ref: 'Tenant' },
-  action: { type: String, enum: ['client.created', 'client.activated', 'client.suspended','client.subscription.updated'], required: true },
+  companyId: { type: Schema.Types.ObjectId, ref: 'Company' },
+  targetUserId: { type: Schema.Types.ObjectId, ref: 'User' },
+  action: { type: String, enum: ['client.created', 'client.activated', 'client.suspended','client.subscription.updated', 'client.admin.password.reset', 'client.branch.created'], required: true },
 }, options);
 auditSchema.index({ tenantId: 1, createdAt: -1 });
 export const PlatformAudit = model('PlatformAudit', auditSchema);

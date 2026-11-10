@@ -1,13 +1,16 @@
 import {monthlyEstimate} from '../../../../../packages/contracts/src/subscription.js';
-import {subscriptionView} from '../licensing/service.js';
+import { CompanyProfile } from '../supply/models.js';
+import { lockSeats, subscriptionView } from '../licensing/service.js';
 import {updateSubscriptionInput,SubscriptionConflict,SubscriptionRuleRejected} from '../licensing/input.js';
 import type {SubscriptionView} from '../../../../../packages/contracts/src/subscription.js';
 import { createDefaultProfiles } from '../identity/default-profiles.js';
 import mongoose from 'mongoose';
 import { Company, Membership, Role, Session, Tenant, User } from '../identity/models.js';
 import { hashPassword } from '../identity/security.js';
+import { PasswordReset, RecoveryJob } from '../account-security/models.js';
+import { passwordInput } from '../account-security/input.js';
 import { PlatformAudit } from './models.js';
-import { newClientSchema, type NewClientInput } from './client-input.js';
+import { newBranchSchema, newClientSchema, type NewClientInput } from './client-input.js';
 import type { CustomerRegistration } from '../../../../../packages/contracts/src/customer.js';
 export type NewClient = NewClientInput;
 export interface ClientView {
@@ -21,9 +24,10 @@ export interface ClientView {
   createdAt: string;
 }
 export class ClientConflict extends Error {}
+export class BranchRegistrationConflict extends Error {}
 export async function initializeClientModels() {
   // Indexes/collections must exist before creating documents in a transaction.
-  await Promise.all([User.init(), Tenant.init(), Company.init(), Role.init(), Membership.init(), Session.init(), PlatformAudit.init()]);
+  await Promise.all([User.init(), Tenant.init(), Company.init(), Role.init(), Membership.init(), Session.init(), CompanyProfile.init(), PlatformAudit.init()]);
 }
 export const platformClients = {
   async create(raw: NewClient, adminId: string): Promise<ClientView> {
@@ -56,18 +60,60 @@ export const platformClients = {
       Tenant.countDocuments(filter),
     ]);
     const items = await Promise.all(tenants.map(async tenant => {
-      const [company, membership] = await Promise.all([
-        Company.findOne({ tenantId: tenant._id }).sort({ _id: 1 }),
+      const [companies, membership] = await Promise.all([
+        Company.find({ tenantId: tenant._id }).sort({ _id: 1 }).limit(200).select('name'),
         tenant.primaryAdminId ? null : Membership.findOne({ tenantId: tenant._id, active: true }).sort({ createdAt: 1 }),
       ]);
       const user = await User.findById(tenant.primaryAdminId ?? membership?.userId).select('name email');
       return { id: String(tenant._id), name: tenant.name, slug: tenant.slug, active: tenant.active,
         subscription:await subscriptionView(tenant),registration: tenant.toObject().registration as CustomerRegistration | undefined,
-        companyName: company?.name ?? '', admin: user ? { name: user.name, email: user.email } : null,
+        companyName: companies[0]?.name ?? '', branches: companies.slice(1).map(company => company.name), canResetAdminPassword: Boolean(tenant.primaryAdminId && user), admin: user ? { name: user.name, email: user.email } : null,
         createdAt: tenant.createdAt.toISOString() };
     }));
     return { items, total, page: input.page, pageSize: 20 };
   },
+  async searchMatrices(search: string) {
+    const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const name = { $regex: escaped, $options: 'i' };
+    const taxId = search.replace(/\D/g, '');
+    const filters = [{ name }, { slug: name }];
+    const taxFilter = /^[\d./\s-]+$/.test(search) && taxId.length >= 2
+      ? [{ 'registration.taxId': { $regex: '^' + taxId } }]
+      : [];
+    const tenants = await Tenant.find({
+      active: true,
+      'registration.taxId': /^\d{14}$/,
+      $or: [...filters, ...taxFilter],
+    }).sort({ name: 1, _id: 1 }).limit(20).select('name registration.taxId');
+    return { items: tenants.map(tenant => ({ id: String(tenant._id), name: tenant.name, taxId: tenant.registration!.taxId })) };
+  },
+
+  async createBranch(tenantId: string, raw: unknown, adminId: string) {
+    const input = newBranchSchema.parse(raw);
+    return mongoose.connection.transaction(async session => {
+      const matrix = await Tenant.findOne({ _id: tenantId, active: true, 'registration.taxId': /^\d{14}$/ }).session(session);
+      if (!matrix) return null;
+      await lockSeats(tenantId, session, false);
+
+      if (matrix.registration?.taxId === input.taxId
+        || await CompanyProfile.exists({ tenantId, taxId: input.taxId }).session(session)) {
+        throw new BranchRegistrationConflict();
+      }
+
+      const [branch] = await Company.create([{ tenantId, name: input.name }], { session });
+      await CompanyProfile.create([{
+        tenantId, companyId: branch._id, legalName: input.companyName, tradeName: input.name, taxId: input.taxId,
+      }], { session });
+      const roles = await Role.find({ tenantId, key: 'tenant_admin' }).select('_id').session(session);
+      await Membership.updateMany({
+        tenantId,
+        $or: [{ userId: matrix.primaryAdminId }, { roleIds: { $in: roles.map(role => role._id) } }],
+      }, { $addToSet: { companyIds: branch._id }, $inc: { adminVersion: 1 } }, { session });
+      await PlatformAudit.create([{ adminId, tenantId, companyId: branch._id, action: 'client.branch.created' }], { session });
+      return { id: String(branch._id), name: branch.name };
+    });
+  },
+
   async setSubscription(tenantId:string,raw:unknown,adminId:string){
     const input=updateSubscriptionInput.parse(raw);
     return mongoose.connection.transaction(async session=>{
@@ -80,6 +126,27 @@ export const platformClients = {
       tenant.set({subscription:{...tenant.toObject().subscription,...fields,...(start?{trialStartedAt:start,trialEndsAt:new Date(start.valueOf()+30*86400000)}:{})}});tenant.subscriptionVersion++;await tenant.save({session});
       await PlatformAudit.create([{adminId,tenantId,action:'client.subscription.updated',subscriptionBefore:before,subscriptionAfter:tenant.toObject().subscription}],{session});
       return {id:String(tenant._id),subscription:{...fields,activeUsers,includedLicenses:25,...monthlyEstimate(fields.licenseLimit,fields.baseMonthlyCents,fields.extraSeatMonthlyCents),trialStartedAt:tenant.subscription.trialStartedAt?.toISOString()??null,trialEndsAt:tenant.subscription.trialEndsAt?.toISOString()??null,expired:fields.mode==='trial'&&(!tenant.subscription.trialEndsAt||new Date()>=tenant.subscription.trialEndsAt),version:tenant.subscriptionVersion}};
+    });
+  },
+  async resetAdminPassword(tenantId: string, rawPassword: unknown, adminId: string) {
+    const passwordHash = await hashPassword(passwordInput.parse(rawPassword));
+    return mongoose.connection.transaction(async session => {
+      const tenant = await Tenant.findById(tenantId).select('primaryAdminId').session(session);
+      const userId = tenant?.primaryAdminId;
+      if (!userId || !await Membership.exists({ tenantId, userId, active: true }).session(session)) return false;
+
+      const result = await User.updateOne(
+        { _id: userId, active: true },
+        { $set: { passwordHash, mustChangePassword: true, passwordChangedAt: new Date() }, $inc: { passwordVersion: 1 } },
+        { session, runValidators: true },
+      );
+      if (result.matchedCount !== 1) return false;
+
+      await Session.deleteMany({ userId }, { session });
+      await PasswordReset.deleteOne({ _id: userId }, { session });
+      await RecoveryJob.deleteMany({ userId }, { session });
+      await PlatformAudit.create([{ adminId, tenantId, targetUserId: userId, action: 'client.admin.password.reset' }], { session });
+      return true;
     });
   },
   async setActive(tenantId: string, active: boolean, adminId: string) {

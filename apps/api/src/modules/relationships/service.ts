@@ -88,7 +88,8 @@ export const relationshipService={
   return {items:rows.map(partyView),total,page:input.page,pageSize:20};
  },
  async create(context:AccessContext,companyId:string,kind:PartyKind,raw:unknown){
-  if(kind==='customer')throw new QualificationWorkflowRequired();
+  // Customers are born from an approved lead, except direct registration by sales administration (born approved, audited).
+  if(kind==='customer'){if(!context.permissions.includes('customer:register'))throw new QualificationWorkflowRequired();const {qualificationWorkflow}=await import('./qualification-workflow.js');return qualificationWorkflow.register(context,companyId,raw);}
   const input=createLeadInput.parse(raw),scope=companyScope(context,companyId,writePermission(kind));
   commercialFilter(context,companyId,writePermission(kind));
 

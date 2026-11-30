@@ -58,3 +58,34 @@
 @media(max-width:700px){.master-trail-detail>div{grid-template-columns:1fr}}
 .master-trail-filters select{font:inherit;font-weight:400;width:100%;min-width:0;min-height:46px;padding:11px 12px;border:1px solid rgba(148,163,184,.22);border-radius:10px;background:#07101d;color:#e5eef7;box-sizing:border-box}.master-trail-filters input{min-height:46px;box-sizing:border-box}.master-trail-filters select:focus-visible{outline:3px solid #60a5fa;outline-offset:3px}
 .master-main>*,.master-card{min-width:0;max-width:100%}.master-table-scroll{max-width:100%;overflow-x:auto;position:relative}
+
+.master-clients-table {
+  min-width: 900px;
+}
+
+.master-clients-table :is(th, td) {
+  padding: 12px;
+  vertical-align: middle;
+}
+
+.master-clients-table small {
+  margin-top: 3px;
+}
+
+.master-clients-table :is(.master-client-code, .master-client-state, .master-client-controls) {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.master-client-state .master-client-status {
+  display: inline-block;
+}
+
+.master-client-actions {
+  display: grid;
+  gap: 6px;
+}
+
+.master-main .master-client-actions .master-outline {
+  padding: 6px 10px;
+}

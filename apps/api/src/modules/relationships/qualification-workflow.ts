@@ -7,7 +7,7 @@ import {Party,QualificationSubmission,QualificationAudit,RelationshipAudit} from
 import {partyView,RecordNotFound,RecordConflict,assertTaxIdAvailable,criticalChanges,audit as relationshipAudit} from './service.js';
 import {objectId,addressInput} from './input.js';
 import {assertLeadQualified,QualificationRequired} from './qualification.js';
-import {commercialInput,qualificationDraftInput,qualificationActionInput,qualificationReturnInput,QualificationWorkflowRequired,QualificationSelfApproval} from './qualification-input.js';
+import {directCustomerInputFields,commercialInput,qualificationDraftInput,qualificationActionInput,qualificationReturnInput,QualificationWorkflowRequired,QualificationSelfApproval} from './qualification-input.js';
 async function load(ctx:AccessContext,company:string,id:string,permission:Permission,session?:mongoose.ClientSession){
  objectId.parse(id);const kinds:string[]=[];if(ctx.permissions.includes('lead:read'))kinds.push('lead');if(ctx.permissions.includes('customer:read'))kinds.push('customer');
  const row=await Party.findOne(commercialFilter(ctx,company,permission,{_id:id,archived:false,kind:{$in:kinds}})).session(session??null);if(!row)throw new RecordNotFound();return row;
@@ -21,6 +21,25 @@ function assertComplete(row:InstanceType<typeof Party>){
 
 }
 export const qualificationWorkflow={
+ /**
+  * Direct registration by sales administration (customer:register): the customer is born approved, with the same completeness
+  * checks as an approval (fiscal data, address, commercial conditions), owned by whoever registered it, and fully audited.
+  */
+ async register(ctx:AccessContext,company:string,raw:unknown){
+  const input=directCustomerInputFields().parse(raw),scope=companyScope(ctx,company,'customer:register');companyScope(ctx,company,'customer:write');
+  return transact(async session=>{
+   const fields:Record<string,unknown>={...input,address:addressInput.parse(input.address??{})};
+   if(fields.registrationStatus==='isento')fields.stateRegistration='ISENTO';if(fields.registrationStatus==='nao_aplicavel')fields.stateRegistration='';
+   if(!fields.phone&&!fields.email)throw new QualificationRequired();
+   await assertTaxIdAvailable(ctx,fields.taxId,null,session);
+   const now=new Date(),row=new Party({...fields,tenantId:scope.tenantId,companyId:scope.companyId,ownerId:ctx.userId,kind:'customer',stage:'qualificado',qualificationState:'approved',qualificationRevision:1,approvedAt:now,approvedBy:ctx.userId});
+   assertComplete(row);await row.save({session});
+   const [submission]=await QualificationSubmission.create([{...companyScope(ctx,company,'customer:register'),partyId:row._id,revision:1,partyVersion:row.version,submittedBy:ctx.userId,snapshot:partyView(row)}],{session});
+   await audit(ctx,company,row._id,'registered_direct',session,submission!._id);
+   await RelationshipAudit.create([{...scope,entityId:row._id,actorId:ctx.userId,action:'customer.created'}],{session});
+   return partyView(row);
+  });
+ },
  async detail(ctx:AccessContext,company:string,id:string){
   const row=await load(ctx,company,id,'qualification:read'),filter={...companyScope(ctx,company,'qualification:read'),partyId:id};
   const [submission,history]=await Promise.all([QualificationSubmission.findOne({...filter,revision:row.qualificationRevision}),QualificationAudit.find(filter).sort({createdAt:-1,_id:-1}).limit(20)]);

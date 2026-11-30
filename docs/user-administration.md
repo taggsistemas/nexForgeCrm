@@ -131,3 +131,6 @@ Cadastros de vendedor/técnico permitem escolher supervisor e regiões; supervis
 
 ### Filiais (30/10/2026)
 Perfis operacionais ficam em uma única filial (lista de seleção no cadastro). Gerencial, Supervisor, Direção e Administrador podem ter várias filiais marcadas e, se o administrador ativar, a **visão consolidada**. A filial do usuário pode ser alterada na edição; as sessões dele são encerradas. Ver [branches.md](branches.md).
+
+### Cadastro direto de cliente (30/11/2026)
+O Administrativo de vendas (e o Administrador) pode cadastrar cliente direto, já aprovado e na própria carteira, sem passar por lead. Ver [lead-qualification.md](lead-qualification.md).

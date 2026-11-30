@@ -2185,6 +2185,18 @@
       "kind": "endpoint",
       "source": "apps/api/src/modules/platform/router.ts",
       "symbol": "router.post('/clients/:id/branches'"
+    },
+    {
+      "id": "crm:customers:direct-test",
+      "kind": "test",
+      "source": "tests/integration/customer-direct-mongo.test.ts",
+      "symbol": "direct customer registration by sales administration"
+    },
+    {
+      "id": "crm:customers:direct-e2e",
+      "kind": "test",
+      "source": "tests/e2e/customer-direct.spec.ts",
+      "symbol": "registers an approved customer directly"
     }
   ],
   "edges": [
@@ -4457,6 +4469,16 @@
       "from": "crm:platform:endpoint:branch-create",
       "to": "tests/integration/platform.test.ts",
       "relation": "tested_by"
+    },
+    {
+      "from": "crm:customers:direct-test",
+      "to": "apps/api/src/modules/relationships/qualification-workflow.ts",
+      "kind": "tests"
+    },
+    {
+      "from": "crm:customers:direct-e2e",
+      "to": "apps/web/src/features/relationships/QualificationModal.tsx",
+      "kind": "tests"
     }
   ]
 }

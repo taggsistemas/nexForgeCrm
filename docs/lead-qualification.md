@@ -24,7 +24,7 @@ Base /api/v1/companies/:companyId/crm:
 - POST /parties/:id/qualification/return — versão + reason.
 - POST /parties/:id/qualification/approve — versão, nunca identidade/status fornecidos pelo cliente.
 
-POST /customers e POST /leads/:id/convert agora recusam com QUALIFICATION_WORKFLOW_REQUIRED; não há criação direta ou conversão livre como atalho. Quem chega à lista de clientes cadastra o novo relacionamento pela aba Leads.
+POST /leads/:id/convert recusa com QUALIFICATION_WORKFLOW_REQUIRED (não há conversão livre). POST /customers também recusa, exceto para quem tem `customer:register` (ver "Cadastro direto" abaixo). Quem chega à lista de clientes cadastra o novo relacionamento pela aba Leads.
 
 GET /leads e /customers aceita qualificationState, junto aos filtros existentes, com escopo antes da paginação. Tela permite filtrar rascunho, análise, revisão e aprovada. Pipeline conserva a antiga coluna qualificado como legado; novas aprovações aparecem em Clientes.
 
@@ -36,3 +36,7 @@ Nenhum dado legado recebe aprovação fictícia. Futuro módulo de pedidos dever
 ## Limites e próximos passos
 Não cria catálogo, tabela de preços, pedidos, metas ou sincronização offline. Tabelas operacionais serão vinculadas depois da entrega do motor de preços, evitando IDs ou preços fictícios. A operação offline foi entregue separadamente em offline.md, com idempotência, expiração, isolamento local e revalidação de permissões; aprovações continuam online.
 
+## Cadastro direto pelo administrativo (30/11/2026)
+O **Administrativo de vendas** (e o Administrador) cadastra cliente sem passar por lead: **Leads, clientes e contatos → Clientes → + Novo cliente**. O formulário é o mesmo da qualificação (dados fiscais, IE, endereço, contato e condições comerciais completos), e o cliente **nasce aprovado** e pronto para pedidos, na carteira de quem cadastrou (pode ser transferido depois em Carteiras e planejamento).
+- Permissão `customer:register`, só do Administrativo de vendas; o Administrador tem todas. Vendedor, supervisor, gerencial e direção continuam pelo fluxo de lead.
+- O servidor aplica as mesmas validações da aprovação, recusa CPF/CNPJ já cadastrado e campos forjados (situação, dono, aprovador, tipo, etapa), e grava a revisão 1 da qualificação com o retrato dos dados, o evento `registered_direct` no histórico da qualificação e `customer.created` na auditoria do cadastro.

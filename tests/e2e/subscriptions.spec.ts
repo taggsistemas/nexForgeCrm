@@ -33,7 +33,16 @@ test('master sets a temporary password for the selected client administrator', a
   });
 
   await page.goto('/taggmaster');
-  await page.getByRole('button', { name: 'Redefinir senha do administrador', exact: true }).click();
+  const row = page.getByRole('row').filter({ hasText: 'empresa-teste' });
+  await expect(row.getByText('Ativa', { exact: true })).toHaveCSS('white-space', 'nowrap');
+  const resetButton = row.getByRole('button', { name: 'Redefinir senha do administrador', exact: true });
+  await expect(resetButton).toHaveText('Redefinir senha');
+  const resetBounds = await resetButton.boundingBox();
+  const planBounds = await row.getByRole('button', { name: 'Plano e licenças' }).boundingBox();
+  expect(resetBounds).not.toBeNull();
+  expect(planBounds).not.toBeNull();
+  expect(planBounds!.y).toBeGreaterThan(resetBounds!.y + resetBounds!.height);
+  await resetButton.click();
   const modal = page.getByRole('dialog', { name: 'Redefinir senha do administrador' });
   await expect(modal).toContainText('admin@example.invalid');
   await modal.locator('input[name="newPassword"]').fill(newPassword);

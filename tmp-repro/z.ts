@@ -1,3 +1,0 @@
-import {directCustomerInputFields} from '../apps/api/src/modules/relationships/qualification-input.ts';
-const body={name:'Fazenda Direta',contactName:'Ana Compras',legalName:'Fazenda Direta Ltda',taxId:'11.222.333/0001-81',registrationStatus:'isento',email:'compras@example.invalid',phone:'42999999999',customerType:'atacado',address:{postalCode:'84165000',street:'Rua Teste',number:'100',neighborhood:'Centro',city:'Castro',state:'PR',country:'Brasil'},commercial:{creditLimitCents:500000,paymentMethods:['pix','boleto'],paymentTermDays:[0,30]}};
-const r=directCustomerInputFields().safeParse(body);console.log(r.success?'ok':JSON.stringify(r.error.issues.map(i=>[i.path.join('.'),i.message])));

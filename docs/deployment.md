@@ -76,3 +76,6 @@ Vite preview serve apenas para conferir o build, não como servidor definitivo.
 
 O cadastro master já existente permanece se a URI apontar para o mesmo banco do
 CRM. Não executar bootstrap novamente sem necessidade. ERP permanece separado.
+
+## Atualização do app após deploy (30/11/2026)
+O PWA usa `registerType: 'autoUpdate'`: o service worker novo assume no próximo carregamento da página, sem esperar todas as abas fecharem. Antes era `prompt` sem tela de "atualizar", e o navegador continuava servindo o JavaScript antigo depois do deploy. Na primeira vez após esta mudança, quem ainda tem o service worker antigo precisa fechar todas as abas do CRM (ou o app instalado) e abrir de novo; dali em diante basta recarregar. Teste: tests/native/pwa-update.test.mjs.

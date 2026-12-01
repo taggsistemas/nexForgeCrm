@@ -45,14 +45,19 @@ describe.skipIf(!uri)('direct customer registration by sales administration',()=
   const order=await orderService.createDirect(salesAdmin.context,company,{partyId:record.id,items:[{productId:product,quantity:'1',unitPriceCents:1000}],expectedDeliveryDate:addCalendarDays(dateParts(new Date(),'America/Sao_Paulo').date,5),paymentMethod:'pix',paymentTermDays:[0]});
   expect(order.number).toMatch(/^PV-/);
   const owner=await request(app).post(path()).set(headers(admin)).send(customer('11.444.777/0001-61',{name:'Cliente do administrador'}));expect(owner.status).toBe(201);
+  // The registrant may hand the customer to an active seller of the company; the seller then sees it in their own carteira.
+  const handed=await request(app).post(path()).set(headers(salesAdmin)).send(customer('34.028.316/0001-03',{name:'Cliente da vendedora',ownerId:seller.context.userId}));
+  expect(handed.status).toBe(201);expect(handed.body.record.ownerId).toBe(seller.context.userId);
+  const seen=await request(app).get(path()).query({search:'Cliente da vendedora'}).set(headers(seller));expect(seen.status).toBe(200);expect(seen.body.items.map((row:{id:string})=>row.id)).toContain(handed.body.record.id);
+  expect(await QualificationAudit.countDocuments({partyId:handed.body.record.id,action:'registered_direct',actorId:salesAdmin.context.userId})).toBe(1);
  },60000);
  it('keeps the lead flow for every other profile and refuses incomplete, duplicated or forged registrations',async()=>{
   for(const login of [seller,manager]){const refused=await request(app).post(path()).set(headers(login)).send(customer('45.723.174/0001-10'));expect(refused.status).toBe(400);expect(refused.body.code).toBe('QUALIFICATION_WORKFLOW_REQUIRED');}
   expect((await request(app).post(path()).set(headers(salesAdmin)).send(customer('11.222.333/0001-81',{name:'Duplicado'}))).status).toBe(409);
   for(const change of [{commercial:undefined},{taxId:''},{address:{country:'Brasil'}},{phone:'',email:''},{registrationStatus:'contribuinte',stateRegistration:''},{commercial:{creditLimitCents:0,paymentMethods:[],paymentTermDays:[30]}}])
    expect((await request(app).post(path()).set(headers(salesAdmin)).send({...customer('45.723.174/0001-10'),...change})).status).toBeGreaterThanOrEqual(400);
-  for(const forged of [{qualificationState:'approved'},{ownerId:seller.context.userId},{approvedBy:admin.context.userId},{kind:'lead'},{stage:'novo'}])
+  for(const forged of [{qualificationState:'approved'},{ownerId:manager.context.userId},{ownerId:'f'.repeat(24)},{ownerId:'not-an-id'},{approvedBy:admin.context.userId},{kind:'lead'},{stage:'novo'}])
    expect((await request(app).post(path()).set(headers(salesAdmin)).send({...customer('45.723.174/0001-10'),...forged})).status).toBe(400);
-  expect(await QualificationAudit.countDocuments({action:'registered_direct'})).toBe(2);
+  expect(await QualificationAudit.countDocuments({action:'registered_direct'})).toBe(3);
  },60000);
 });

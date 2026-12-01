@@ -4,8 +4,10 @@ import type {AccessContext,Permission} from '../../../../../packages/contracts/s
 import {companyScope,AccessDenied} from '../../infrastructure/access.js';
 import {commercialFilter} from '../identity/profile-access.js';
 import {Party,QualificationSubmission,QualificationAudit,RelationshipAudit} from './models.js';
-import {partyView,RecordNotFound,RecordConflict,assertTaxIdAvailable,criticalChanges,audit as relationshipAudit} from './service.js';
+import {partyView,RecordNotFound,RecordConflict,InvalidReference,assertTaxIdAvailable,criticalChanges,audit as relationshipAudit} from './service.js';
 import {objectId,addressInput} from './input.js';
+import {seller} from '../territories/shared.js';
+import {TerritoryRuleRejected} from '../territories/errors.js';
 import {assertLeadQualified,QualificationRequired} from './qualification.js';
 import {directCustomerInputFields,commercialInput,qualificationDraftInput,qualificationActionInput,qualificationReturnInput,QualificationWorkflowRequired,QualificationSelfApproval} from './qualification-input.js';
 async function load(ctx:AccessContext,company:string,id:string,permission:Permission,session?:mongoose.ClientSession){
@@ -28,11 +30,14 @@ export const qualificationWorkflow={
  async register(ctx:AccessContext,company:string,raw:unknown){
   const input=directCustomerInputFields().parse(raw),scope=companyScope(ctx,company,'customer:register');companyScope(ctx,company,'customer:write');
   return transact(async session=>{
-   const fields:Record<string,unknown>={...input,address:addressInput.parse(input.address??{})};
+   // Optional seller who will serve the customer (active seller of this company); without it the registrant keeps the customer.
+   const {ownerId:chosen,...rest}=input,ownerId=chosen??ctx.userId;
+   if(chosen&&chosen!==ctx.userId)await seller(ctx,company,chosen,session).catch(error=>{throw error instanceof TerritoryRuleRejected?new InvalidReference():error;});
+   const fields:Record<string,unknown>={...rest,address:addressInput.parse(input.address??{})};
    if(fields.registrationStatus==='isento')fields.stateRegistration='ISENTO';if(fields.registrationStatus==='nao_aplicavel')fields.stateRegistration='';
    if(!fields.phone&&!fields.email)throw new QualificationRequired();
    await assertTaxIdAvailable(ctx,fields.taxId,null,session);
-   const now=new Date(),row=new Party({...fields,tenantId:scope.tenantId,companyId:scope.companyId,ownerId:ctx.userId,kind:'customer',stage:'qualificado',qualificationState:'approved',qualificationRevision:1,approvedAt:now,approvedBy:ctx.userId});
+   const now=new Date(),row=new Party({...fields,tenantId:scope.tenantId,companyId:scope.companyId,ownerId,kind:'customer',stage:'qualificado',qualificationState:'approved',qualificationRevision:1,approvedAt:now,approvedBy:ctx.userId});
    assertComplete(row);await row.save({session});
    const [submission]=await QualificationSubmission.create([{...companyScope(ctx,company,'customer:register'),partyId:row._id,revision:1,partyVersion:row.version,submittedBy:ctx.userId,snapshot:partyView(row)}],{session});
    await audit(ctx,company,row._id,'registered_direct',session,submission!._id);

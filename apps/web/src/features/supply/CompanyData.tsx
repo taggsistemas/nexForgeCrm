@@ -4,6 +4,7 @@ import {moneyToCents} from '../../../../../packages/contracts/src/opportunities'
 import {addressLine,formatTaxId,type CompanyProfileView} from '../../../../../packages/contracts/src/supply';
 import {AddressFields} from './Suppliers';
 import {asInput,money,supplyCall,when} from './api';
+import {maskMoney,finishMoney} from '../../components/money';
 type Account={companies:{id:string;name:string}[];permissions?:string[]};
 /** Converts any uploaded image to a JPEG on a white background (max 600×240), so it embeds directly in the PDFs. */
 async function logoJpeg(file:File){
@@ -44,7 +45,7 @@ export function CompanyData({account}:{account:Account}){
      <label>Escolher imagem<input type="file" accept="image/png,image/jpeg,image/webp" onChange={event=>{const file=event.target.files?.[0];if(file)void logoJpeg(file).then(value=>set('logo',value)).catch(cause=>setFormError((cause as Error).message));}}/></label>
      {draft.logo&&<button type="button" className="nf-secondary" onClick={()=>set('logo',null)}>Remover logotipo</button>}</fieldset>
     <label>Texto do rodapé dos documentos<textarea maxLength={1000} value={draft.documentNotes} onChange={event=>set('documentNotes',event.target.value)} placeholder="Ex.: validade, garantia, dados bancários."/></label>
-    <label>Aprovar compras acima de (R$)<input inputMode="decimal" maxLength={20} value={draft.limit} onChange={event=>set('limit',event.target.value)} aria-describedby="limit-hint"/></label><p id="limit-hint" className="nf-field-hint">Pedidos de compra acima deste valor dependem de Gerencial ou Direção. Com 0, todos dependem.</p>
+    <label>Aprovar compras acima de (R$)<input inputMode="decimal" maxLength={20} value={draft.limit} onChange={event=>set('limit',maskMoney(event.target.value))} onBlur={event=>set('limit',finishMoney(event.target.value))} aria-describedby="limit-hint"/></label><p id="limit-hint" className="nf-field-hint">Pedidos de compra acima deste valor dependem de Gerencial ou Direção. Com 0, todos dependem.</p>
     {formError&&<p role="alert" className="nf-error">{formError}</p>}
     <div className="nf-admin-actions"><button type="button" className="nf-secondary" onClick={()=>setDraft(null)}>Cancelar</button><button className="nf-primary">{busy?'Salvando…':'Salvar dados'}</button></div>
    </fieldset></form>}

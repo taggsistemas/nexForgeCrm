@@ -32,7 +32,7 @@ const modules = [
   {id:'visits',group:'ATIVIDADES E VISITAS',title:'Agenda e visitas',icon:'AV',description:'Planejamento, roteiros e registro em campo.'},
   {id:'offline',group:'ATIVIDADES E VISITAS',title:'Operação offline',icon:'OF',description:'Registros sem internet salvos no aparelho e sincronizados automaticamente.'},
   {id:'field',group:'ATIVIDADES E VISITAS',title:'Rotas e visitas em campo',icon:'RV',description:'Roteiro diário, check-in, check-out e resultados.'},
-  {id:'territories',group:'ATIVIDADES E VISITAS',title:'Carteiras e planejamento',icon:'CP',description:'Regiões, vendedores, carteiras e planos de visitas.'},
+  {id:'territories',group:'ATIVIDADES E VISITAS',title:'Carteiras e planejamento',icon:'CP',description:'Regiões, carteiras dos vendedores, classificações e planos de visitas.'},
   {id:'catalog',group:'VENDAS',title:'Catálogo e preços',icon:'CT',description:'Produtos, caixas e tabelas de preços por abrangência.'},
   {id:'tickets',group:'SERVIÇOS',title:'Chamados',icon:'CH',description:'Abertura, triagem, distribuição e acompanhamento de chamados.'},
   {id:'technical',group:'SERVIÇOS',title:'Agenda e rota técnica',icon:'TC',description:'Atendimentos técnicos atribuídos, roteiro e execução.'},

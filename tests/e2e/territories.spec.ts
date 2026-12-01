@@ -47,18 +47,18 @@ test('region, portfolio, assignment and visit publication use modals and show th
  await regionModal.getByLabel('Nome da região').fill('Centro');await regionModal.getByLabel('Estado / UF').selectOption('PR');await regionModal.getByLabel('Cidades').fill('Guarapuava');
  await regionModal.getByRole('button',{name:'Salvar cadastro'}).click();
  await expect(page.getByRole('table')).toContainText('Centro');expect(regionPayload).not.toHaveProperty('tenantId');
- await page.getByRole('tab',{name:'Carteiras',exact:true}).click();
- await page.getByRole('button',{name:'Nova carteira',exact:true}).click();
- const bookModal=page.getByRole('dialog',{name:'Nova carteira',exact:true});
- await bookModal.getByLabel('Nome da carteira').fill('Carteira Centro');
+ await page.getByRole('tab',{name:'Classificações',exact:true}).click();
+ await page.getByRole('button',{name:'Nova classificação',exact:true}).click();
+ const bookModal=page.getByRole('dialog',{name:'Nova classificação',exact:true});
+ await bookModal.getByLabel(/Nome da classificação/).fill('Carteira Centro');
  await bookModal.getByRole('combobox',{name:'Vendedor responsável',exact:true}).selectOption(seller);
- await bookModal.getByRole('combobox',{name:'Região da carteira',exact:true}).selectOption(regionId);
+ await bookModal.getByRole('combobox',{name:'Região da classificação',exact:true}).selectOption(regionId);
  await bookModal.getByRole('button',{name:'Salvar cadastro'}).click();
  await expect(bookModal).not.toBeVisible();expect(bookPayload).toMatchObject({ownerId:seller,regionId});
  await page.getByRole('checkbox',{name:'Selecionar Cliente Teste',exact:true}).check();
  await page.getByRole('button',{name:'Mover selecionados (1)',exact:true}).click();
- const transfer=page.getByRole('dialog',{name:'Mover cadastros de carteira',exact:true});
- await transfer.getByRole('combobox',{name:'Carteira de destino',exact:true}).selectOption(portfolioId);
+ const transfer=page.getByRole('dialog',{name:'Mover cadastros de classificação',exact:true});
+ await transfer.getByRole('combobox',{name:'Classificação de destino',exact:true}).selectOption(portfolioId);
  await transfer.getByRole('button',{name:'Confirmar',exact:true}).click();await expect(transfer).not.toBeVisible();
  expect(transferPayload).toEqual({portfolioId,entries:[{partyId,version:0}]});
  await page.screenshot({path:'artifacts/portfolios-'+test.info().project.name+'.png',fullPage:true});
@@ -66,7 +66,7 @@ test('region, portfolio, assignment and visit publication use modals and show th
  await page.getByRole('button',{name:'Novo plano de visitas',exact:true}).click();
  const createPlan=page.getByRole('dialog',{name:'Novo plano de visitas',exact:true});
  await createPlan.getByLabel('Título do plano').fill('Semana Centro');
- await createPlan.getByRole('combobox',{name:'Carteira do plano',exact:true}).selectOption(portfolioId);
+ await createPlan.getByRole('combobox',{name:'Classificação do plano',exact:true}).selectOption(portfolioId);
  await createPlan.getByLabel('Data de referência',{exact:true}).fill('2030-05-02');
  await expect(createPlan).toContainText('29/04/2030 a 05/05/2030');
  await createPlan.getByRole('button',{name:'Salvar cadastro'}).click();await expect(createPlan).not.toBeVisible();
@@ -75,7 +75,7 @@ test('region, portfolio, assignment and visit publication use modals and show th
  const details=page.getByRole('dialog',{name:'Plano — Semana Centro',exact:true});
  await details.getByRole('button',{name:'Adicionar visita',exact:true}).click();
  const item=page.getByRole('dialog',{name:'Nova visita planejada',exact:true});
- await item.getByRole('combobox',{name:'Cliente ou lead da carteira',exact:true}).selectOption(partyId);
+ await item.getByRole('combobox',{name:'Cliente ou lead da classificação',exact:true}).selectOption(partyId);
  await item.getByLabel('Data e hora da visita').fill('2030-05-02T09:00');await item.getByLabel('Objetivo da visita').fill('Apresentar solução');
  await page.screenshot({path:'artifacts/visit-plan-modal-'+test.info().project.name+'.png',fullPage:true});
  await item.getByRole('button',{name:'Salvar cadastro'}).click();await expect(details).toContainText('Cliente Teste');
@@ -99,8 +99,29 @@ test('seller can consult portfolio without region or assignment management contr
  await page.goto('/');
  if(test.info().project.name==='mobile')await page.getByRole('button',{name:'Abrir ou fechar menu'}).click();
  await page.getByRole('navigation').getByRole('button',{name:'Carteiras e planejamento'}).click();
- await expect(page.getByRole('button',{name:'Nova carteira',exact:true})).toHaveCount(0);
+ await page.getByRole('tab',{name:'Classificações',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Nova classificação',exact:true})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Mover selecionados',exact:false})).toHaveCount(0);
  await page.getByRole('tab',{name:'Regiões',exact:true}).click();
  await expect(page.getByRole('button',{name:'Nova região',exact:true})).toHaveCount(0);
+});
+test('sales administration sees each seller carteira with counts and the customer list',async({page})=>{
+ const other='9'.repeat(24),queries:URLSearchParams[]=[];
+ await page.route('**/api/v1/auth/session',route=>route.fulfill({json:{...account,permissions:['company:read','portfolio:read','portfolio:manage','customer:read','lead:read']}}));
+ await page.route('**/api/v1/companies/*/territories/**',route=>{
+  const url=new URL(route.request().url());
+  if(url.pathname.endsWith('/books'))return route.fulfill({json:{items:[{ownerId:seller,ownerName:'Vanessa',active:true,customers:15,leads:3},{ownerId:other,ownerName:'Ana',active:true,customers:10,leads:0}]}});
+  if(url.pathname.endsWith('/parties')){queries.push(url.searchParams);const kind=url.searchParams.get('kind');return route.fulfill({json:{items:[{id:partyId,name:kind==='lead'?'Lead da Vanessa':'Fazenda da Vanessa',kind,ownerId:seller,ownerName:'Vanessa',portfolioId,portfolioName:'Grandes contas',regionName:'Centro',version:0}],total:kind==='lead'?3:15,page:1,pageSize:20}});}
+  return route.fulfill({json:{items:[],total:0,page:1,pageSize:20}});
+ });
+ await page.goto('/');
+ if(test.info().project.name==='mobile')await page.getByRole('button',{name:'Abrir ou fechar menu'}).click();
+ await page.getByRole('navigation').getByRole('button',{name:'Carteiras e planejamento'}).click();
+ await expect(page.getByRole('heading',{name:'Carteiras dos vendedores'})).toBeVisible();
+ const vanessa=page.getByRole('row').filter({hasText:'Vanessa'});await expect(vanessa).toContainText('15 cliente(s)');await expect(page.getByRole('row').filter({hasText:'Ana'})).toContainText('10 cliente(s)');
+ await vanessa.getByRole('button',{name:'Ver clientes'}).click();
+ const modal=page.getByRole('dialog',{name:'Carteira de Vanessa'});await expect(modal).toContainText('Fazenda da Vanessa');await expect(modal).toContainText('Grandes contas');
+ expect(queries.at(-1)?.get('ownerId')).toBe(seller);expect(queries.at(-1)?.get('kind')).toBe('customer');
+ await modal.getByRole('tab',{name:'Leads (3)'}).click();await expect(modal).toContainText('Lead da Vanessa');expect(queries.at(-1)?.get('kind')).toBe('lead');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });

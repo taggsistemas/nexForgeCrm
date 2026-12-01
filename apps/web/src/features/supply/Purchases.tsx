@@ -7,6 +7,7 @@ import {moneyToCents,proposalLineCents} from '../../../../../packages/contracts/
 import {purchaseStatusNames,type PurchaseAction,type PurchaseEventView,type PurchaseView,type SupplierView} from '../../../../../packages/contracts/src/supply';
 import type {ProductView} from '../../../../../packages/contracts/src/catalog';
 import {asInput,day,money,supplyCall,when} from './api';
+import {maskMoney,finishMoney} from '../../components/money';
 type Account={companies:{id:string;name:string}[];permissions?:string[]};
 type Line={productId:string;label:string;unit:string;quantity:string;cost:string};
 const actionTexts:Record<PurchaseAction,{label:string;title:string;text:string;note?:'required'|'optional'}>={
@@ -97,7 +98,7 @@ export function Purchases({account}:{account:Account}){
     <ProductPicker label="Incluir item" exclude={lines.map(line=>line.productId)} search={searchProducts} onSelect={addProduct}/>
     {!lines.length?<p className="nf-muted">Nenhum item incluído.</p>:<div className="nf-table-scroll"><table className="nf-admin-table nf-proposal-items"><thead><tr><th>Item</th><th>Quantidade</th><th>Custo unitário (R$)</th><th>Total</th><th><span className="nf-sr-only">Remover</span></th></tr></thead><tbody>{lines.map((line,index)=><tr key={line.productId}><td>{line.label}</td>
      <td data-label="Quantidade"><input aria-label={'Quantidade de '+line.label} inputMode="decimal" maxLength={13} value={line.quantity} onChange={event=>setLines(current=>current.map((row,position)=>position===index?{...row,quantity:event.target.value}:row))}/></td>
-     <td data-label="Custo unitário (R$)"><input aria-label={'Custo unitário de '+line.label} inputMode="decimal" maxLength={20} value={line.cost} onChange={event=>setLines(current=>current.map((row,position)=>position===index?{...row,cost:event.target.value}:row))}/></td>
+     <td data-label="Custo unitário (R$)"><input aria-label={'Custo unitário de '+line.label} inputMode="decimal" maxLength={20} value={line.cost} onChange={event=>setLines(current=>current.map((row,position)=>position===index?{...row,cost:maskMoney(event.target.value)}:row))} onBlur={event=>setLines(current=>current.map((row,position)=>position===index?{...row,cost:finishMoney(event.target.value)}:row))}/></td>
      <td data-label="Total">{preview(line)===null?'—':money(preview(line)!)}</td><td><button type="button" className="nf-secondary" onClick={()=>setLines(current=>current.filter((_,position)=>position!==index))}>Remover</button></td></tr>)}</tbody></table></div>}
     <p className="nf-proposal-total">Total previsto: <strong>{money(lines.reduce((sum,line)=>sum+(preview(line)??0),0))}</strong>{costs&&<small> · custo atual do catálogo sugerido</small>}</p>
     <div className="nf-admin-grid"><label>Entrega prevista<input type="date" required value={draft.expectedDate} onChange={event=>setDraft({...draft,expectedDate:event.target.value})}/></label><label>Condição de pagamento<input maxLength={300} value={draft.paymentTerms} onChange={event=>setDraft({...draft,paymentTerms:event.target.value})} placeholder="Ex.: 28/56 dias, boleto"/></label></div>

@@ -12,7 +12,7 @@ const portfolioFields={name,ownerId:objectId,regionId:objectId.nullable().defaul
 export const createPortfolioInput=z.object(portfolioFields).strict();
 export const updatePortfolioInput=z.object({...portfolioFields,active:z.boolean(),version:z.number().int().min(0)}).strict();
 export const transferInput=z.object({portfolioId:objectId.nullable(),entries:z.array(z.object({partyId:objectId,version:z.number().int().min(0)}).strict()).min(1).max(50)}).strict().refine(value=>new Set(value.entries.map(row=>row.partyId)).size===value.entries.length);
-export const territoryListInput=z.object({page:z.coerce.number().int().min(1).max(100000).default(1),search:z.string().trim().max(80).default(''),portfolioId:z.union([objectId,z.literal('none')]).optional(),regionId:objectId.optional(),state:z.enum(visitPlanStates).optional()}).strict();
+export const territoryListInput=z.object({page:z.coerce.number().int().min(1).max(100000).default(1),search:z.string().trim().max(80).default(''),portfolioId:z.union([objectId,z.literal('none')]).optional(),ownerId:objectId.optional(),kind:z.enum(['lead','customer']).optional(),regionId:objectId.optional(),state:z.enum(visitPlanStates).optional()}).strict();
 export const optionInput=z.object({kind:z.enum(['regions','sellers','portfolios','parties']),search:z.string().trim().max(80).default(''),portfolioId:objectId.optional()}).strict();
 export const createPlanInput=z.object({title:z.string().trim().min(1).max(160),portfolioId:objectId,period:z.enum(visitPlanPeriods),anchorDate:calendarDate.refine(value=>value>='1900-01-01'&&value<='2100-12-31'),timeZone:timeZoneInput,notes}).strict();
 export const updatePlanInput=z.object({title:z.string().trim().min(1).max(160),notes,version:z.number().int().min(0)}).strict();

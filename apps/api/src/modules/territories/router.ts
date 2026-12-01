@@ -19,6 +19,7 @@ export function createTerritoryRouter(identity:IdentityService,origin:string){
  router.get('/portfolios',authorizeCompany(identity,'portfolio:read'),async(req,res)=>res.json(await territoryCatalog.portfolios(...args(req,res),req.query)));
  router.post('/portfolios',authorizeCompany(identity,'portfolio:manage'),async(req,res)=>res.status(201).json({record:await territoryCatalog.savePortfolio(...args(req,res),null,req.body)}));
  router.patch('/portfolios/:id',authorizeCompany(identity,'portfolio:manage'),async(req,res)=>res.json({record:await territoryCatalog.savePortfolio(...args(req,res),String(req.params.id),req.body)}));
+ router.get('/books',authorizeCompany(identity,'portfolio:read'),async(req,res)=>res.json(await territoryCatalog.books(...args(req,res))));
  router.get('/parties',authorizeCompany(identity,'portfolio:read'),async(req,res)=>res.json(await territoryCatalog.parties(...args(req,res),req.query)));
  router.post('/assignments',authorizeCompany(identity,'portfolio:manage'),async(req,res)=>res.json(await territoryCatalog.transfer(...args(req,res),req.body)));
  router.get('/plans',authorizeCompany(identity,'visit:read'),async(req,res)=>res.json(await visitPlanning.list(...args(req,res),req.query)));

@@ -144,4 +144,19 @@ describe.skipIf(!uri)('territories: ownership, references, periods, atomic publi
   expect(await AgendaActivity.countDocuments({visitPlanId:created.id})).toBe(0);expect((await VisitPlan.findById(created.id))!.state).toBe('draft');
   await visitPlanning.removeItem(s1.context,company,created.id,item.id,{version:1});expect((await visitPlanning.detail(s1.context,company,created.id,{})).total).toBe(0);
  },30000);
+ it('lists each seller carteira with customer and lead counts inside the viewer scope',async()=>{
+  const counts=async(login:Login)=>{const response=await request(app).get(base()+'/books').set(headers(login));expect(response.status).toBe(200);return Object.fromEntries(response.body.items.map((row:{ownerId:string;customers:number;leads:number})=>[row.ownerId,row]));};
+  const before=await counts(a);
+  for(const [login,name] of [[s1,'Carteira S1 cliente A'],[s1,'Carteira S1 cliente B'],[s2,'Carteira S2 cliente']] as const)await seedRelationship(login.context,company,'customer',{name});
+  await seedRelationship(s1.context,company,'lead',{name:'Carteira S1 lead'});
+  const all=await counts(a);
+  expect(all[s1.context.userId].customers-(before[s1.context.userId]?.customers??0)).toBe(2);expect(all[s1.context.userId].leads-(before[s1.context.userId]?.leads??0)).toBe(1);
+  expect(all[s2.context.userId].customers-(before[s2.context.userId]?.customers??0)).toBe(1);
+  expect(Object.keys(await counts(s1))).toEqual([s1.context.userId]);
+  const team=await counts(supervisor);expect(team[s1.context.userId]).toBeDefined();expect(team[s2.context.userId]).toBeUndefined();
+  const listed=await request(app).get(base()+'/parties').query({ownerId:s1.context.userId,kind:'customer'}).set(headers(a));
+  expect(listed.status).toBe(200);expect(listed.body.items.every((row:{ownerId:string;kind:string})=>row.ownerId===s1.context.userId&&row.kind==='customer')).toBe(true);expect(listed.body.total).toBe(all[s1.context.userId].customers);
+  expect((await request(app).get('/api/v1/companies/'+company+'/territories/books').set(headers(b))).status).toBe(403);
+  expect((await request(app).get(base()+'/parties').query({ownerId:'not-an-id'}).set(headers(a))).status).toBe(400);
+ },30000);
 });

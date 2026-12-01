@@ -5,6 +5,7 @@ import {Modal} from '../../components/Modal';
 import {opportunityStages,openOpportunityStages,opportunityStageNames,activityTypes,activityStatuses,moneyToCents,defaultPipelineStages,type OpportunityView,type OpportunityActivityView,type OpportunityHistoryView,type PipelineSettingsView} from '../../../../../packages/contracts/src/opportunities';
 import type {EquipmentView,PartyListOptionView,PropertyView} from '../../../../../packages/contracts/src/relationships';
 import {OpportunityProposals} from './OpportunityProposals';
+import {maskMoney,finishMoney} from '../../components/money';
 type Account={companies:{id:string;name:string}[];permissions?:string[]};
 type Editor={type:'opportunity';record?:OpportunityView}|{type:'close';record:OpportunityView;stage:'ganha'|'perdida'}|{type:'activity';record?:OpportunityActivityView};
 type Reference={id:string;name:string;kind:string};
@@ -78,7 +79,7 @@ export function Opportunities({account}:{account:Account}){
   setBusy(true);setError('');
   try{await api(company,path,{method,body:JSON.stringify(body)});setEditor(null);setNotice('Registro salvo.');setRefresh(value=>value+1);}catch(cause){setError((cause as Error).message);}finally{setBusy(false);}
  }
- const field=(key:string,label:string,type='text',required=true,maxLength=160)=><label>{label}<input name={key} type={type} required={required} maxLength={maxLength} value={draft[key]??''} onChange={event=>update(key,event.target.value)}/></label>;
+ const field=(key:string,label:string,type='text',required=true,maxLength=160)=><label>{label}<input name={key} type={type} required={required} maxLength={maxLength} value={draft[key]??''} inputMode={key==='amount'?'decimal':undefined} onChange={event=>update(key,key==='amount'?maskMoney(event.target.value):event.target.value)} onBlur={key==='amount'?event=>update(key,finishMoney(event.target.value)):undefined}/></label>;
  const pager=(current:number,count:number,setter:(page:number)=>void)=><div className="nf-crm-pagination"><button className="nf-secondary" disabled={current<=1} onClick={()=>setter(current-1)}>Anterior</button><span>Página {current} · {count} registro(s)</span><button className="nf-secondary" disabled={current*20>=count} onClick={()=>setter(current+1)}>Próxima</button></div>;
  return <section className="nf-crm nf-opportunities"><p>Uma oportunidade representa uma negociação: registre o valor previsto, o fechamento e acompanhe proposta, negociação, ganho ou perda. Ela se vincula a um cliente ou lead qualificado e ainda não gera pedido ou faturamento.</p>
   <div className="nf-crm-toolbar">{account.companies.length>1&&<label>Empresa<select value={company} disabled={Boolean(editor||details)} onChange={event=>{setCompany(event.target.value);setPage(1);setNotice('');}}>{account.companies.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}<p className="nf-muted">Oportunidades herdam a carteira do lead ou cliente vinculado.</p>{permissions.includes('list:manage')&&<button type="button" className="nf-secondary" disabled={Boolean(editor||details)} onClick={()=>{setError('');setPipelineEditor(pipeline);}}>Configurar funil</button>}</div>

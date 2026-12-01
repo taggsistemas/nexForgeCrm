@@ -5,6 +5,7 @@ import {brazilStates,maskTaxId,maskPhone,maskPostalCode,maskStateRegistration,di
 import {customerTypes,type PartyView} from '../../../../../packages/contracts/src/relationships';
 import {moneyToCents} from '../../../../../packages/contracts/src/opportunities';
 import {paymentMethods} from '../../../../../packages/contracts/src/qualification';
+import {maskMoney,finishMoney} from '../../components/money';
 const methodNames:Record<string,string>={pix:'PIX',boleto:'Boleto',cartao_credito:'Cartão de crédito',cartao_debito:'Cartão de débito',dinheiro:'Dinheiro',transferencia:'Transferência'};
 export const qualificationNames:Record<string,string>={none:'Não iniciada',draft:'Rascunho',submitted:'Em análise',revision:'Revisão solicitada',approved:'Aprovada'};
 async function request(company:string,id:string,path='',body?:unknown,method='POST',signal?:AbortSignal){
@@ -33,7 +34,7 @@ export function QualificationModal({company,id='',permissions,onClose,onChanged,
   const data=await request(company,id,'',body,'PATCH');fill(data.record);setNotice('Rascunho salvo. Confira os dados antes de enviar para análise.');onChanged();
  }catch(cause){setError((cause as Error).message);}finally{setBusy(false);}}
  async function action(value:'submit'|'approve'|'return'){if(!record)return;setBusy(true);setError('');try{const data=await request(company,id,'/'+value,{version:record.version,...(value==='return'?{reason}:{})});fill(data.record);setNotice(value==='submit'?'Enviada para análise administrativa.':value==='approve'?'Qualificação aprovada. Cadastro convertido ou regularizado como cliente.':'Devolvida para revisão.');onChanged();const detail=await request(company,id);setSubmission(detail.submission);setHistory(detail.history);setCanApprove(detail.canApprove);}catch(cause){setError((cause as Error).message);}finally{setBusy(false);}}
- function field(key:string,label:string,max:number,type='text'){return <label>{label}<input maxLength={max} type={type} value={draft[key]??''} onChange={event=>update(key,event.target.value)}/></label>;}
+ function field(key:string,label:string,max:number,type='text'){return <label>{label}<input maxLength={max} type={type} value={draft[key]??''} inputMode={key==='creditLimit'?'decimal':undefined} onChange={event=>update(key,key==='creditLimit'?maskMoney(event.target.value):event.target.value)} onBlur={key==='creditLimit'?event=>update(key,finishMoney(event.target.value)):undefined}/></label>;}
  const actions:Record<string,string>={draft_saved:'Rascunho salvo',submitted:'Enviada para análise',returned:'Devolvida para revisão',approved:'Aprovada'};
  return <Modal open title={direct?'Novo cliente — cadastro direto':'Qualificação comercial'} busy={busy} onClose={onClose}>{loading?<p role="status">Carregando qualificação...</p>:(record||direct)&&<>
  {direct&&<p className="nf-field-hint">Cadastro direto do administrativo: o cliente nasce aprovado, na sua carteira, com os dados fiscais e condições comerciais informados aqui. Fica registrado no histórico.</p>}

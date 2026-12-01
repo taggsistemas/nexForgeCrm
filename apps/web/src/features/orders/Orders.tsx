@@ -6,6 +6,7 @@ import {moneyToCents,proposalLineCents} from '../../../../../packages/contracts/
 import {orderApprovalReasonNames,orderKindNames,orderOriginNames,orderPaymentMethodNames,orderStatusNames,parsePaymentTerms,type OrderAction,type OrderEventView,type OrderView} from '../../../../../packages/contracts/src/orders';
 import {paymentMethods} from '../../../../../packages/contracts/src/qualification';
 import type {ProductView} from '../../../../../packages/contracts/src/catalog';
+import {maskMoney,finishMoney} from '../../components/money';
 type Account={companies:{id:string;name:string}[];permissions?:string[]};
 type Line={productId:string;label:string;quantity:string;price:string;discount:string;reference:number|null};
 type Terms={expectedDeliveryDate:string;paymentMethod:string;terms:string;notes:string};
@@ -167,7 +168,7 @@ export function Orders({account}:{account:Account}){
    {invoice&&<form className="nf-form" onSubmit={registerInvoice}><fieldset disabled={busy}><p>A nota é emitida no sistema do financeiro; aqui fica o registro para acompanhamento. Quando a soma cobre o total, o pedido passa a faturado.</p>
     <label>Número da nota<input required maxLength={40} value={invoice.number} onChange={event=>setInvoice({...invoice,number:event.target.value})}/></label>
     <label>Data de emissão<input type="date" required max={today()} value={invoice.issueDate} onChange={event=>setInvoice({...invoice,issueDate:event.target.value})}/></label>
-    <label>Valor (R$)<input required inputMode="decimal" maxLength={20} value={invoice.amount} onChange={event=>setInvoice({...invoice,amount:event.target.value})}/></label>
+    <label>Valor (R$)<input required inputMode="decimal" maxLength={20} value={invoice.amount} onChange={event=>setInvoice({...invoice,amount:maskMoney(event.target.value)})} onBlur={event=>setInvoice({...invoice,amount:finishMoney(event.target.value)})}/></label>
     {formError&&<p role="alert" className="nf-error">{formError}</p>}
     <div className="nf-admin-actions"><button type="button" className="nf-secondary" onClick={()=>setInvoice(null)}>Voltar</button><button className="nf-primary">{busy?'Salvando...':'Lançar nota'}</button></div></fieldset></form>}
   </Modal>
@@ -179,8 +180,8 @@ export function Orders({account}:{account:Account}){
      <label>Incluir item<select value="" disabled={!editor?.row&&!partyId} onChange={event=>void addProduct(event.target.value)}><option value="">Selecione um produto ou serviço</option>{products.filter(item=>!lines.some(line=>line.productId===item.id)).map(item=><option key={item.id} value={item.id}>{item.code} — {item.description}</option>)}</select></label></div>
      {!lines.length?<p className="nf-muted">Nenhum item incluído.</p>:<div className="nf-table-scroll"><table className="nf-admin-table nf-proposal-items"><thead><tr><th>Item</th><th>Quantidade</th><th>Preço unitário (R$)</th><th>Desconto (R$)</th><th>Total</th><th><span className="nf-sr-only">Remover</span></th></tr></thead><tbody>{lines.map((line,index)=><tr key={line.productId}><td>{line.label}{line.reference!==null&&<small>Tabela: {money(line.reference)}</small>}</td>
       <td data-label="Quantidade"><input aria-label={'Quantidade de '+line.label} inputMode="decimal" value={line.quantity} maxLength={13} onChange={event=>setLine(index,'quantity',event.target.value)}/></td>
-      <td data-label="Preço unitário (R$)"><input aria-label={'Preço unitário de '+line.label} inputMode="decimal" value={line.price} maxLength={20} onChange={event=>setLine(index,'price',event.target.value)}/></td>
-      <td data-label="Desconto (R$)"><input aria-label={'Desconto de '+line.label} inputMode="decimal" value={line.discount} maxLength={20} onChange={event=>setLine(index,'discount',event.target.value)}/></td>
+      <td data-label="Preço unitário (R$)"><input aria-label={'Preço unitário de '+line.label} inputMode="decimal" value={line.price} maxLength={20} onChange={event=>setLine(index,'price',maskMoney(event.target.value))} onBlur={event=>setLine(index,'price',finishMoney(event.target.value))}/></td>
+      <td data-label="Desconto (R$)"><input aria-label={'Desconto de '+line.label} inputMode="decimal" value={line.discount} maxLength={20} onChange={event=>setLine(index,'discount',maskMoney(event.target.value))} onBlur={event=>setLine(index,'discount',finishMoney(event.target.value))}/></td>
       <td data-label="Total">{preview(line)===null?'—':money(preview(line)!)}</td><td><button type="button" className="nf-secondary" onClick={()=>setLines(current=>current.filter((_,position)=>position!==index))}>Remover</button></td></tr>)}</tbody></table></div>}
      <p className="nf-proposal-total">Total previsto: <strong>{money(lines.reduce((sum,line)=>sum+(preview(line)??0),0))}</strong></p></>
     :<p className="nf-field-hint">Os itens vêm da {editor?.row?.origin==='os'?'OS encerrada':'proposta aceita'} e não podem ser alterados aqui.</p>}

@@ -31,3 +31,6 @@ Plano vigente de entrada manual e progresso por etapa: implementation-checklist.
 
 ### Refinamento de espaçamento
 Botões e ações receberam afastamento maior das bordas e dos campos: barras com 16px (14px no celular), conteúdo de modal com 18px (16px no celular), seções/cards com 16px e grupos de ações com gap de 10px. Rodapés de formulário têm separação de 16px; ações soltas não encostam nos containers seguintes.
+
+## Campos de valor em reais (01/12/2026)
+Todos os campos em R$ usam a máscara de `apps/web/src/components/money.ts`: ao digitar, agrupa milhares com ponto e aceita vírgula com até duas casas (100000000 → 100.000.000); ao sair do campo, completa os centavos (100.000.000,00). O valor continua sendo lido por `moneyToCents`. Teste: tests/unit/money-mask.test.ts.

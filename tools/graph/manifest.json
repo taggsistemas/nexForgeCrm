@@ -2197,6 +2197,24 @@
       "kind": "test",
       "source": "tests/e2e/customer-direct.spec.ts",
       "symbol": "registers an approved customer directly"
+    },
+    {
+      "id": "web:money-mask",
+      "kind": "function",
+      "source": "apps/web/src/components/money.ts",
+      "symbol": "maskMoney"
+    },
+    {
+      "id": "web:money-mask:test",
+      "kind": "test",
+      "source": "tests/unit/money-mask.test.ts",
+      "symbol": "money input mask"
+    },
+    {
+      "id": "crm:territories:books",
+      "kind": "endpoint",
+      "source": "apps/api/src/modules/territories/router.ts",
+      "symbol": "GET /books"
     }
   ],
   "edges": [
@@ -4479,6 +4497,16 @@
       "from": "crm:customers:direct-e2e",
       "to": "apps/web/src/features/relationships/QualificationModal.tsx",
       "kind": "tests"
+    },
+    {
+      "from": "web:money-mask:test",
+      "to": "apps/web/src/components/money.ts",
+      "kind": "tests"
+    },
+    {
+      "from": "crm:territories:books",
+      "to": "apps/api/src/modules/territories/catalog.ts",
+      "kind": "depends-on"
     }
   ]
 }

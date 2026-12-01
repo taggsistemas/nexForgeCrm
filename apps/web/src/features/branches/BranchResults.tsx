@@ -6,6 +6,7 @@ import {expenseCategories,expenseCategoryNames,type BranchResult,type Consolidat
 import type {IndicatorChart} from '../../../../../packages/contracts/src/indicators';
 import {moneyToCents} from '../../../../../packages/contracts/src/opportunities';
 import {branchCall} from './Branches';
+import {maskMoney,finishMoney} from '../../components/money';
 type Account={companies:{id:string;name:string}[];permissions?:string[]};
 const money=(cents:number|null)=>cents===null?'—':new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(cents/100);
 const thisMonth=()=>new Date(Date.now()-3*3600000).toISOString().slice(0,7);
@@ -69,7 +70,7 @@ function Expenses({company,name,canWrite}:{company:string;name:string;canWrite:b
     <label>Mês de competência<input type="month" required value={draft.month} onChange={event=>setDraft({...draft,month:event.target.value})}/></label>
     <label>Categoria<select value={draft.category} onChange={event=>setDraft({...draft,category:event.target.value})}>{expenseCategories.map(value=><option key={value} value={value}>{expenseCategoryNames[value]}</option>)}</select></label></div>
     <label>Descrição<input required minLength={2} maxLength={200} value={draft.description} onChange={event=>setDraft({...draft,description:event.target.value})}/></label>
-    <label>Valor (R$)<input required inputMode="decimal" maxLength={20} value={draft.amount} onChange={event=>setDraft({...draft,amount:event.target.value})}/></label>
+    <label>Valor (R$)<input required inputMode="decimal" maxLength={20} value={draft.amount} onChange={event=>setDraft({...draft,amount:maskMoney(event.target.value)})} onBlur={event=>setDraft({...draft,amount:finishMoney(event.target.value)})}/></label>
     {formError&&<p role="alert" className="nf-error">{formError}</p>}
     <div className="nf-admin-actions"><button type="button" className="nf-secondary" onClick={()=>setEditor(null)}>Cancelar</button><button className="nf-primary">{busy?'Salvando…':'Salvar despesa'}</button></div></fieldset></form>
   </Modal>

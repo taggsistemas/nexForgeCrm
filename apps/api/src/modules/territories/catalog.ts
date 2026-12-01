@@ -1,5 +1,5 @@
 import type {AccessContext} from '../../../../../packages/contracts/src/index.js';
-import type {PortfolioView,RegionView} from '../../../../../packages/contracts/src/territories.js';
+import type {PortfolioView,RegionView,SellerBookView} from '../../../../../packages/contracts/src/territories.js';
 import {commercialFilter} from '../identity/profile-access.js';
 import {User,Membership,Role} from '../identity/models.js';
 import {Party,Contact,RelationshipAudit} from '../relationships/models.js';
@@ -53,8 +53,17 @@ export const territoryCatalog={
    await audit(context,companyId,id,'portfolio.updated',session);return {id};
   });
  },
+ /** Sellers' books (carteiras): how many customers and leads each owner holds, limited to the viewer's commercial scope. */
+ async books(context:AccessContext,companyId:string):Promise<{items:SellerBookView[]}>{
+  const filter=partyFilter(context,companyId,'portfolio:read'),owners=(await Party.distinct('ownerId',filter)).map(String);
+  const items=await Promise.all(owners.map(async ownerId=>{
+   const [user,customers,leads]=await Promise.all([User.findOne({_id:ownerId}).select('name active'),Party.countDocuments({$and:[filter,{ownerId,kind:'customer'}]}),Party.countDocuments({$and:[filter,{ownerId,kind:'lead'}]})]);
+   return {ownerId,ownerName:user?.name??'Usuário removido',active:user?.active!==false,customers,leads};
+  }));
+  return {items:items.sort((a,b)=>b.customers-a.customers||a.ownerName.localeCompare(b.ownerName,'pt-BR'))};
+ },
  async parties(context:AccessContext,companyId:string,raw:unknown){
-  const input=territoryListInput.parse(raw),filter=partyFilter(context,companyId,'portfolio:read',{...(input.search?{name:{$regex:literal(input.search),$options:'i'}}:{}),...(input.portfolioId?{portfolioId:input.portfolioId==='none'?null:input.portfolioId}:{})});
+  const input=territoryListInput.parse(raw),filter=partyFilter(context,companyId,'portfolio:read',{...(input.search?{name:{$regex:literal(input.search),$options:'i'}}:{}),...(input.portfolioId?{portfolioId:input.portfolioId==='none'?null:input.portfolioId}:{}),...(input.ownerId?{ownerId:input.ownerId}:{}),...(input.kind?{kind:input.kind}:{})});
   const [rows,total]=await Promise.all([Party.find(filter).sort({name:1,_id:1}).skip((input.page-1)*20).limit(20),Party.countDocuments(filter)]);
   const items=await Promise.all(rows.map(async row=>{
    const [owner,book]=await Promise.all([User.findById(row.ownerId).select('name'),row.portfolioId?Portfolio.findOne({_id:row.portfolioId,tenantId:context.tenantId,companyId}):null]);

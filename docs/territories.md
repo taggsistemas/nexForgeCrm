@@ -63,3 +63,8 @@ Rotas de escrita exigem Origin exata e DTOs estritos. Nomes/versões conflitante
 
 ## Próximo incremento
 Rotas e operação em campo: geocodificação autorizada, geração/otimização de percurso, check-in/out, registro de resultados e sincronização offline. O planejamento atual não calcula distância nem registra localização.
+
+## Carteiras dos vendedores e classificações (01/12/2026)
+- **Carteira** é o conjunto de clientes e leads de cada vendedor (o responsável pelo cadastro). A aba **Carteiras** (primeira do módulo Carteiras e planejamento) lista cada vendedor com o total de clientes e de leads; **Ver clientes** abre a lista paginada, com abas Clientes/Leads. Endpoint `GET /api/v1/companies/:companyId/territories/books`; a lista usa `GET .../territories/parties?ownerId=&kind=`.
+- O escopo é o mesmo dos cadastros: vendedor vê só a própria carteira, supervisor a da equipe, administrativo de vendas, gerencial e administrador todas as da empresa (permissão `portfolio:read`). Outra empresa recebe 403.
+- **Classificação** é o nome que a tela passou a usar para o agrupamento nomeado antes chamado de "carteira" (ex.: Pequenas contas, Grandes contas), com vendedor e região. Os dados e as regras não mudaram: mover cadastros para uma classificação continua definindo o vendedor dela como responsável, e o plano de visitas continua vinculado a uma classificação.

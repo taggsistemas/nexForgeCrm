@@ -3,6 +3,7 @@ import {Modal} from '../../components/Modal';
 import {OrderFromSource} from '../orders/Orders';
 import {moneyToCents,proposalLineCents,proposalStatusNames,type OpportunityView,type ProposalRevisionView,type ProposalView} from '../../../../../packages/contracts/src/opportunities';
 import type {ProductView} from '../../../../../packages/contracts/src/catalog';
+import {maskMoney,finishMoney} from '../../components/money';
 type Line={productId:string;label:string;quantity:string;price:string;discount:string;reference:number|null};
 type Action='send'|'revise'|'accept'|'refuse'|'cancel';
 const money=(cents:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(cents/100);
@@ -85,8 +86,8 @@ export function OpportunityProposals({company,opportunity,permissions}:{company:
      <label>Incluir item<select value="" onChange={event=>void addProduct(event.target.value)}><option value="">Selecione um produto ou serviço</option>{products.filter(item=>!lines.some(line=>line.productId===item.id)).map(item=><option key={item.id} value={item.id}>{item.code} — {item.description}</option>)}</select></label></div>
     {!lines.length?<p className="nf-muted">Nenhum item incluído.</p>:<div className="nf-table-scroll"><table className="nf-admin-table nf-proposal-items"><thead><tr><th>Item</th><th>Quantidade</th><th>Preço unitário (R$)</th><th>Desconto (R$)</th><th>Total</th><th><span className="nf-sr-only">Remover</span></th></tr></thead><tbody>{lines.map((line,index)=><tr key={line.productId}><td>{line.label}{line.reference!==null&&<small>Tabela: {money(line.reference)}</small>}</td>
      <td data-label="Quantidade"><input aria-label={'Quantidade de '+line.label} inputMode="decimal" value={line.quantity} maxLength={13} onChange={event=>setLine(index,'quantity',event.target.value)}/></td>
-     <td data-label="Preço unitário (R$)"><input aria-label={'Preço unitário de '+line.label} inputMode="decimal" value={line.price} maxLength={20} onChange={event=>setLine(index,'price',event.target.value)}/></td>
-     <td data-label="Desconto (R$)"><input aria-label={'Desconto de '+line.label} inputMode="decimal" value={line.discount} maxLength={20} onChange={event=>setLine(index,'discount',event.target.value)}/></td>
+     <td data-label="Preço unitário (R$)"><input aria-label={'Preço unitário de '+line.label} inputMode="decimal" value={line.price} maxLength={20} onChange={event=>setLine(index,'price',maskMoney(event.target.value))} onBlur={event=>setLine(index,'price',finishMoney(event.target.value))}/></td>
+     <td data-label="Desconto (R$)"><input aria-label={'Desconto de '+line.label} inputMode="decimal" value={line.discount} maxLength={20} onChange={event=>setLine(index,'discount',maskMoney(event.target.value))} onBlur={event=>setLine(index,'discount',finishMoney(event.target.value))}/></td>
      <td data-label="Total">{preview(line)===null?'—':money(preview(line)!)}</td><td><button type="button" className="nf-secondary" onClick={()=>setLines(current=>current.filter((_,position)=>position!==index))}>Remover</button></td></tr>)}</tbody></table></div>}
     <p className="nf-proposal-total">Total previsto: <strong>{money(total)}</strong></p>
     <label>Condições e observações<textarea value={notes} maxLength={3000} onChange={event=>setNotes(event.target.value)} placeholder="Prazo de entrega, pagamento, garantia e demais condições."/></label>

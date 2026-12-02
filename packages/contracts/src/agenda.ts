@@ -18,3 +18,11 @@ export function calendarRange(date:string,view:'day'|'week'|'month'){
 }
 /** Attendance on a customer, property or equipment: agenda record plus field outcome when executed. */
 export interface AttendanceView{id:string;source:AgendaSource;title:string;type:string;status:string;dueAt:string;completedAt:string|null;ownerName:string;opportunityTitle:string;propertyId:string|null;propertyName:string;equipmentId:string|null;equipmentName:string;objective:string;result:string;nextAction:string;fieldOutcome:string|null}
+/** Record offered as the link of a new activity, with how to reach it. */
+export interface AgendaReferenceView{id:string;name:string;contactName:string;phone:string;email:string;address:string}
+export type ContactSource={contactName?:string|null;phone?:string|null;email?:string|null;address?:{street?:string|null;number?:string|null;complement?:string|null;neighborhood?:string|null;city?:string|null;state?:string|null}|null};
+/** What the seller needs to reach the linked record: main contact, phone, e-mail and a one-line address (empty parts omitted). */
+export function referenceContact(party:ContactSource){
+ const a=party.address??{},street=[a.street,a.number].filter(Boolean).join(', '),place=[a.city,a.state].filter(Boolean).join('/');
+ return {contactName:party.contactName??'',phone:party.phone??'',email:party.email??'',address:[[street,a.complement].filter(Boolean).join(' '),a.neighborhood,place].filter(Boolean).join(' — ')};
+}

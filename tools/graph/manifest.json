@@ -669,6 +669,12 @@
       "symbol": "calendarRange"
     },
     {
+      "id": "crm:agenda:reference-contact",
+      "kind": "function",
+      "source": "packages/contracts/src/agenda.ts",
+      "symbol": "referenceContact"
+    },
+    {
       "id": "crm:agenda:activity-model",
       "kind": "model",
       "source": "apps/api/src/modules/agenda/models.ts",
@@ -4523,6 +4529,21 @@
       "from": "crm:relationships:ui",
       "to": "apps/web/src/features/agenda/Agenda.tsx",
       "kind": "depends-on"
+    },
+    {
+      "from": "crm:agenda:reference-contact",
+      "to": "apps/api/src/modules/agenda/service.ts",
+      "kind": "used-by"
+    },
+    {
+      "from": "crm:agenda:reference-contact",
+      "to": "apps/web/src/features/relationships/Relationships.tsx",
+      "kind": "used-by"
+    },
+    {
+      "from": "crm:agenda:reference-contact",
+      "to": "tests/unit/reference-contact.test.ts",
+      "kind": "tests"
     }
   ]
 }

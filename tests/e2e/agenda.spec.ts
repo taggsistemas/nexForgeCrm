@@ -11,7 +11,7 @@ test('calendar views unify activities and manage recurring occurrences through m
  await page.route('**/api/v1/companies/*/agenda/**',async route=>{
   const req=route.request(),url=new URL(req.url()),path=url.pathname,method=req.method();
   if(path.endsWith('/owners'))return route.fulfill({json:{items:[{id:user,name:'Vendedor'}]}});
-  if(path.endsWith('/references'))return route.fulfill({json:{items:[{id:partyId,name:'Lead Inicial'}]}});
+  if(path.endsWith('/references'))return route.fulfill({json:{items:[{id:partyId,name:'Lead Inicial',contactName:'Ana Campo',phone:'42996556658',email:'ana@example.invalid',address:'Rua São João, 92 — Chapada — Ponta Grossa/PR'}]}});
   if(path.endsWith('/cancel')){
    rows=rows.map(row=>row.seriesId===seriesId&&String(row.dueAt)>'2026-10-28T20:00:00Z'&&row.status==='pendente'?{...row,status:'cancelada',version:Number(row.version)+1}:row);
    series={...series,state:'cancelled',version:1};return route.fulfill({json:{count:2}});
@@ -54,6 +54,8 @@ test('calendar views unify activities and manage recurring occurrences through m
  await modal.getByRole('option',{name:'Lead Inicial'}).click();
  await expect(picker).toHaveValue('Lead Inicial');
  await expect(modal.getByText('Vinculado: Lead Inicial')).toBeVisible();
+ await expect(modal.getByLabel('Contato do cadastro vinculado')).toContainText('Endereço: Rua São João, 92 — Chapada — Ponta Grossa/PR');
+ await expect(modal.getByLabel('Contato do cadastro vinculado')).toContainText('(42) 99655-6658');
  await modal.getByLabel('Tipo de compromisso').selectOption('reuniao');
  await modal.getByLabel('Data e hora').fill('2026-10-28T09:00');
  await modal.getByLabel('Repetição').selectOption('weekly');

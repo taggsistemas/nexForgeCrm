@@ -40,7 +40,7 @@ describe.skipIf(!uri)('agenda: unified persisted calendar, live portfolio and re
  },90000);
  afterAll(async()=>{try{if(mongoose.connection.name===database)await mongoose.connection.dropDatabase();}finally{await mongoose.disconnect();}});
  it('unifies existing opportunity tasks and initial leads while enforcing tenant, company, role and live owner',async()=>{
-  const party=await seedRelationship(s1.context,company,'lead',{name:'Initial Lead'});
+  const party=await seedRelationship(s1.context,company,'lead',{name:'Initial Lead',contactName:'Ana Campo',phone:'42996556658',email:'ana@example.invalid',address:{postalCode:'84063340',street:'Rua São João',number:'92',complement:'',neighborhood:'Chapada',city:'Ponta Grossa',state:'PR',country:'Brasil'}});
   const customer=await seedRelationship(s1.context,company,'customer',{name:'Acme'});
   const foreign=await seedRelationship(b.context,companyB,'lead',{name:'Foreign'});
   const opportunity=await opportunityService.create(s1.context,company,{partyId:customer.id,title:'Offer',amountCents:10000,expectedCloseDate:'2030-01-30'});
@@ -62,7 +62,7 @@ describe.skipIf(!uri)('agenda: unified persisted calendar, live portfolio and re
   expect((await request(app).post(base()+'/activities').set(headers(s1)).send(input(foreign.id))).status).toBe(404);
   for(const extra of [{tenantId:b.context.tenantId},{ownerId:s2.context.userId},{completedAt:'2000-01-01'},{title:{$ne:null}}])expect((await request(app).post(base()+'/activities').set(headers(s1)).send({...input(party.id),...extra})).status).toBe(400);
   const owners=await agendaService.owners(s1.context,company);expect(owners.items.map(row=>row.id)).toEqual([s1.context.userId]);
-  expect((await agendaService.references(s1.context,company,{source:'party'})).items.some(row=>row.id===party.id)).toBe(true);
+  expect((await agendaService.references(s1.context,company,{source:'party'})).items.find(row=>row.id===party.id)).toEqual({id:party.id,name:'Initial Lead',contactName:'Ana Campo',phone:'42996556658',email:'ana@example.invalid',address:'Rua São João, 92 — Chapada — Ponta Grossa/PR'});
   await relationshipService.update(a.context,company,'lead',party.id,{version:0,ownerId:s2.context.userId});
   expect((await agendaService.list(s1.context,company,period)).total).toBe(1);
   expect((await agendaService.list(s2.context,company,period)).items[0].ownerId).toBe(s2.context.userId);

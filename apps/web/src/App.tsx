@@ -16,6 +16,7 @@ import {runEngine,subscribe,type EngineStatus} from './features/offline/engine';
 import {FieldVisits} from './features/field-visits/FieldVisits';
 import {Territories} from './features/territories/Territories';
 import {Agenda} from './features/agenda/Agenda';
+import type {AgendaReferenceView} from '../../../packages/contracts/src/agenda';
 import {Opportunities} from './features/opportunities/Opportunities';
 import {Relationships} from './features/relationships/Relationships';
 import {AccountOnboarding} from './features/account-security/AccountSecurity';
@@ -67,7 +68,7 @@ export function App() {
   const [search,setSearch] = useState('');
   const [selected,setSelected] = useState('overview');
   // "Agendar visita" on a lead/customer opens the agenda with that record already linked.
-  const [schedule,setSchedule]=useState<{id:string;name:string}|null>(null);
+  const [schedule,setSchedule]=useState<AgendaReferenceView|null>(null);
   useEffect(() => {
     const update=()=>{setOnline(navigator.onLine);if(!navigator.onLine&&selected!=='offline')setOfflinePortal(true);};
     window.addEventListener('online',update); window.addEventListener('offline',update);

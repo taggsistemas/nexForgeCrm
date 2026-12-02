@@ -79,7 +79,7 @@ test('agendar visita from a lead opens the agenda modal with that lead already l
  const modal=page.getByRole('dialog',{name:'Nova atividade da agenda',exact:true});
  await expect(modal.getByRole('combobox',{name:'Lead ou cliente vinculado',exact:true})).toHaveValue('Acme');
  await expect(modal.getByText('Vinculado: Acme')).toBeVisible();
- await expect(modal.getByLabel('Título da atividade')).toHaveValue('Visita — Acme');
+ await expect(modal.getByLabel('Título da atividade')).toHaveValue('Visita — Acme');const contact=modal.getByLabel('Contato do cadastro vinculado');await expect(contact).toContainText('Contato: Ana Compras');await expect(contact.getByRole('link',{name:'(42) 99999-9999'})).toHaveAttribute('href','tel:+5542999999999');await expect(contact).toContainText('Endereço: não informado');
  await expect(modal.getByLabel('Tipo de compromisso')).toHaveValue('visita');
  await modal.getByRole('button',{name:'Salvar atividade'}).click();await expect(modal).not.toBeVisible();
  expect(creation).toMatchObject({type:'visita',link:{source:'party',id}});

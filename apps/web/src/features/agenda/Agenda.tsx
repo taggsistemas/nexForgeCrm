@@ -1,7 +1,8 @@
 import {useEffect,useMemo,useState,type FormEvent} from 'react';
 import {Modal} from '../../components/Modal';
-import {RecordPicker,type RecordOption} from '../../components/RecordPicker';
-import {calendarRange,addCalendarDays,dateParts,type AgendaActivityView,type AgendaSeriesView,type AgendaSource} from '../../../../../packages/contracts/src/agenda';
+import {RecordPicker} from '../../components/RecordPicker';
+import {maskPhone} from '../../../../../packages/contracts/src/customer';
+import {calendarRange,addCalendarDays,dateParts,type AgendaActivityView,type AgendaSeriesView,type AgendaSource,type AgendaReferenceView} from '../../../../../packages/contracts/src/agenda';
 import {activityTypes,activityStatuses} from '../../../../../packages/contracts/src/opportunities';
 import type {EquipmentView,PropertyView} from '../../../../../packages/contracts/src/relationships';
 async function lookup(company:string,path:string,signal?:AbortSignal){const response=await fetch('/api/v1/companies/'+company+path,{cache:'no-store',credentials:'same-origin',signal});return response.ok?response.json():{items:[]};}
@@ -17,14 +18,24 @@ async function api(company:string,path:string,options:RequestInit={}){
   throw Error(response.status===409?'O registro mudou. Feche o formulário, atualize a agenda e tente novamente.':response.status===404?'Atividade ou vínculo não encontrado no seu acesso.':response.status===403?'Você não tem permissão para esta operação.':data.code==='AGENDA_RULE_REJECTED'?'Confira o horário e a recorrência (máximo de 52 ocorrências em até 366 dias). Oportunidades encerradas não recebem novas atividades.':'Confira os campos, o período e o vínculo selecionado.');
  }return response.json();
 }
-export function Agenda({account,prefill=null,onPrefillUsed}:{account:Account;prefill?:RecordOption|null;onPrefillUsed?:()=>void}){
+/** Who to talk to and where to go for the linked record, so the seller does not need to open the record. */
+function LinkedContact({item}:{item:AgendaReferenceView}){
+ const phone=item.phone?maskPhone(item.phone):'';
+ return <div className="nf-linked-contact" aria-label="Contato do cadastro vinculado"><strong>Contato e local</strong>
+  <span>Contato: {item.contactName||'não informado'}</span>
+  <span>Telefone: {phone?<a href={'tel:+55'+item.phone}>{phone}</a>:'não informado'}</span>
+  <span>E-mail: {item.email?<a href={'mailto:'+item.email}>{item.email}</a>:'não informado'}</span>
+  <span>Endereço: {item.address||'não informado (complete no cadastro ou escolha a propriedade)'}</span>
+ </div>;
+}
+export function Agenda({account,prefill=null,onPrefillUsed}:{account:Account;prefill?:AgendaReferenceView|null;onPrefillUsed?:()=>void}){
  const permissions=account.permissions??[],canWrite=permissions.includes('activity:write');
  const [company,setCompany]=useState(account.companies[0]?.id??''),[timeZone]=useState('America/Sao_Paulo'),[date,setDate]=useState(()=>dateParts(new Date(),'America/Sao_Paulo').date),[view,setView]=useState<'day'|'week'|'month'>(()=>window.matchMedia('(max-width: 700px)').matches?'day':'week');
  const [regionId,setRegionId]=useState(''),[regions,setRegions]=useState<{id:string;name:string}[]>([]),[properties,setProperties]=useState<PropertyView[]>([]),[equipment,setEquipment]=useState<EquipmentView[]>([]);
  const [status,setStatus]=useState(''),[type,setType]=useState(''),[ownerId,setOwnerId]=useState(''),[overdue,setOverdue]=useState(false),[page,setPage]=useState(1),[refresh,setRefresh]=useState(0);
  const [rows,setRows]=useState<AgendaActivityView[]>([]),[counts,setCounts]=useState<Record<string,number>>({}),[total,setTotal]=useState(0),[owners,setOwners]=useState<{id:string;name:string}[]>([]);
  const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[opening,setOpening]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
- const [editor,setEditor]=useState<Editor|null>(null),[draft,setDraft]=useState<Record<string,string>>({}),[linked,setLinked]=useState<RecordOption|null>(null);
+ const [editor,setEditor]=useState<Editor|null>(null),[draft,setDraft]=useState<Record<string,string>>({}),[linked,setLinked]=useState<AgendaReferenceView|null>(null);
  const range=useMemo(()=>calendarRange(date,view),[date,view]);
  useEffect(()=>{
   const controller=new AbortController();setOwners([]);
@@ -50,7 +61,7 @@ export function Agenda({account,prefill=null,onPrefillUsed}:{account:Account;pre
  useEffect(()=>{if(!prefill)return;if(canWrite)newActivity(date,prefill);onPrefillUsed?.();},[prefill?.id]);
  function update(key:string,value:string){setDraft(current=>({...current,[key]:value}));}
  function resetPage(){setPage(1);setNotice('');}
- function newActivity(day=date,link:RecordOption|null=null){
+ function newActivity(day=date,link:AgendaReferenceView|null=null){
   setError('');setNotice('');setLinked(link);
   setDraft({title:link?'Visita — '+link.name:'',type:link?'visita':'tarefa',source:'party',linkId:link?.id??'',startLocal:day+'T09:00',timeZone,notes:'',objective:'',propertyId:'',equipmentId:'',frequency:'none',interval:'1',count:'2',status:'pendente'});setEditor({mode:'activity'});
  }
@@ -105,7 +116,7 @@ export function Agenda({account,prefill=null,onPrefillUsed}:{account:Account;pre
    <form className="nf-form" onSubmit={submit}><fieldset disabled={busy||!canWrite}>
     {editor?.mode==='cancel'?<p>Cancelar as ocorrências pendentes com horário igual ou posterior ao momento da confirmação? As ocorrências passadas e as já concluídas serão preservadas.</p>:<>{editor?.record&&<p>{editor.record.partyName} · {editor.record.ownerName}. A edição altera somente esta ocorrência.{editor.series?' Série '+labels[editor.series.frequency]+' em '+editor.series.timeZone+'.':''}</p>}
      <div className="nf-admin-grid"><label>Título da atividade<input required maxLength={160} value={draft.title??''} onChange={event=>update('title',event.target.value)}/></label><label>Tipo de compromisso<select value={draft.type??'tarefa'} onChange={event=>update('type',event.target.value)}>{activityTypes.map(item=><option key={item} value={item}>{labels[item]}</option>)}</select></label>
-     {editor?.mode==='activity'&&!editor.record&&<><label>Vincular a<select value={draft.source??'party'} onChange={event=>{update('source',event.target.value);update('linkId','');setLinked(null);}}><option value="party">Lead ou cliente</option>{permissions.includes('pipeline:read')&&<option value="opportunity">Oportunidade aberta</option>}</select></label><RecordPicker key={draft.source??'party'} label={draft.source==='opportunity'?'Oportunidade vinculada':'Lead ou cliente vinculado'} required value={linked} search={(text,signal)=>api(company,'/references?'+new URLSearchParams({source:draft.source??'party',search:text}),{signal}).then(data=>data.items)} emptyText={draft.source==='opportunity'?'Nenhuma oportunidade aberta encontrada no seu acesso.':'Nenhum lead ou cliente encontrado no seu acesso.'} onChange={item=>{setLinked(item);update('linkId',item?.id??'');update('propertyId','');update('equipmentId','');}}/></>}
+     {editor?.mode==='activity'&&!editor.record&&<><label>Vincular a<select value={draft.source??'party'} onChange={event=>{update('source',event.target.value);update('linkId','');setLinked(null);}}><option value="party">Lead ou cliente</option>{permissions.includes('pipeline:read')&&<option value="opportunity">Oportunidade aberta</option>}</select></label><RecordPicker key={draft.source??'party'} label={draft.source==='opportunity'?'Oportunidade vinculada':'Lead ou cliente vinculado'} required value={linked} search={(text,signal)=>api(company,'/references?'+new URLSearchParams({source:draft.source??'party',search:text}),{signal}).then(data=>data.items)} emptyText={draft.source==='opportunity'?'Nenhuma oportunidade aberta encontrada no seu acesso.':'Nenhum lead ou cliente encontrado no seu acesso.'} describe={item=>[item.contactName,(item.address??'').split(' — ').at(-1)].filter(Boolean).join(' · ')} onChange={item=>{setLinked(item);update('linkId',item?.id??'');update('propertyId','');update('equipmentId','');if(item&&!draft.title?.trim())update('title',(labels[draft.type??'tarefa']??'Atividade')+' — '+item.name);}}/>{linked&&<LinkedContact item={linked}/>}</>}
      <label>Data e hora<input type="datetime-local" required value={draft.startLocal??''} onChange={event=>update('startLocal',event.target.value)}/></label>
      {editor?.mode==='activity'&&editor.record?<label>Status da ocorrência<select value={draft.status??'pendente'} onChange={event=>update('status',event.target.value)}>{activityStatuses.map(item=><option key={item} value={item}>{labels[item]}</option>)}</select></label>:<><label>Repetição<select value={draft.frequency??'none'} onChange={event=>update('frequency',event.target.value)}>{['none','daily','weekly','monthly'].map(item=><option key={item} value={item}>{labels[item]}</option>)}</select></label>{draft.frequency!=='none'&&<><label>Intervalo<input type="number" min="1" max="12" required value={draft.interval??'1'} onChange={event=>update('interval',event.target.value)}/></label><label>Total de ocorrências<input type="number" min="2" max="52" required value={draft.count??'2'} onChange={event=>update('count',event.target.value)}/></label><p>Inclui a primeira ocorrência. Máximo de 52 em até 366 dias; no mês sem o dia original, usa o último dia.</p></>}</>}
      </div>

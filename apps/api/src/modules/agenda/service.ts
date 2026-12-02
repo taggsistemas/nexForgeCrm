@@ -3,6 +3,7 @@ import {AgendaRuleRejected} from './recurrence.js';
 import mongoose from 'mongoose';
 import type {AccessContext,Permission} from '../../../../../packages/contracts/src/index.js';
 import type {AgendaActivityView,AgendaSource,AgendaSeriesView,AttendanceView} from '../../../../../packages/contracts/src/agenda.js';
+import {referenceContact} from '../../../../../packages/contracts/src/agenda.js';
 import {assertServiceLocation,locationNames,type LocationNames} from '../relationships/locations.js';
 import {Property} from '../relationships/models.js';
 import {FieldExecution} from '../field-visits/models.js';
@@ -60,12 +61,12 @@ export const agendaService={
   const escaped=input.search.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
   if(input.source==='party'){
    const rows=await Party.find(parentFilter(context,companyId,'activity:write',input.search?{name:{$regex:escaped,$options:'i'}}:{})).sort({name:1,_id:1}).limit(30);
-   return {items:rows.map(row=>({id:String(row._id),name:row.name}))};
+   return {items:rows.map(row=>({id:String(row._id),name:row.name,...referenceContact(row)}))};
   }
   scope(context,companyId,'pipeline:read');
   const match=scope(context,companyId,'activity:write'),parentQuery=Party.find(parentFilter(context,companyId,'activity:write'));parentQuery.cast(Party);
-  const rows=await Opportunity.aggregate([{$match:{tenantId:new mongoose.Types.ObjectId(match.tenantId),companyId:new mongoose.Types.ObjectId(companyId),stage:{$in:['descoberta','proposta','negociacao']},...(input.search?{title:{$regex:escaped,$options:'i'}}:{})}},{$lookup:{from:Party.collection.name,localField:'partyId',foreignField:'_id',pipeline:[{$match:parentQuery.getFilter()}],as:'party'}},{$unwind:'$party'},{$sort:{title:1,_id:1}},{$limit:30},{$project:{_id:1,title:1,'party.name':1}}]);
-  return {items:rows.map(row=>({id:String(row._id),name:row.title+' — '+row.party.name}))};
+  const rows=await Opportunity.aggregate([{$match:{tenantId:new mongoose.Types.ObjectId(match.tenantId),companyId:new mongoose.Types.ObjectId(companyId),stage:{$in:['descoberta','proposta','negociacao']},...(input.search?{title:{$regex:escaped,$options:'i'}}:{})}},{$lookup:{from:Party.collection.name,localField:'partyId',foreignField:'_id',pipeline:[{$match:parentQuery.getFilter()}],as:'party'}},{$unwind:'$party'},{$sort:{title:1,_id:1}},{$limit:30},{$project:{_id:1,title:1,'party.name':1,'party.contactName':1,'party.phone':1,'party.email':1,'party.address':1}}]);
+  return {items:rows.map(row=>({id:String(row._id),name:row.title+' — '+row.party.name,...referenceContact(row.party)}))};
  },
  async list(context:AccessContext,companyId:string,raw:unknown){
   const input=agendaListInput.parse(raw),company=scope(context,companyId,'activity:read');

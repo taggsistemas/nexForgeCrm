@@ -2079,6 +2079,12 @@
       "symbol": "ProductPicker"
     },
     {
+      "id": "crm:record-picker",
+      "kind": "component",
+      "source": "apps/web/src/components/RecordPicker.tsx",
+      "symbol": "RecordPicker"
+    },
+    {
       "id": "crm:trail:model",
       "kind": "model",
       "source": "apps/api/src/modules/trail/models.ts",
@@ -4401,6 +4407,11 @@
     {
       "from": "crm:product-picker",
       "to": "apps/web/src/features/supply/Purchases.tsx",
+      "kind": "rendered-by"
+    },
+    {
+      "from": "crm:record-picker",
+      "to": "apps/web/src/features/agenda/Agenda.tsx",
       "kind": "rendered-by"
     },
     {

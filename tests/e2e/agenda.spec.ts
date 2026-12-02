@@ -46,7 +46,14 @@ test('calendar views unify activities and manage recurring occurrences through m
  await page.getByRole('button',{name:'Nova atividade',exact:true}).click();
  const modal=page.getByRole('dialog',{name:'Nova atividade da agenda',exact:true});
  await modal.getByLabel('Título da atividade').fill('Reunião recorrente');
- await modal.getByRole('combobox',{name:'Cadastro vinculado',exact:true}).selectOption(partyId);
+ const picker=modal.getByRole('combobox',{name:'Lead ou cliente vinculado',exact:true});
+ await picker.fill('Lead');
+ await modal.getByRole('button',{name:'Salvar atividade'}).click();
+ await expect(modal).toBeVisible();
+ expect(await picker.evaluate(input=>(input as HTMLInputElement).validationMessage)).toBe('Toque em um cadastro da lista para vincular.');
+ await modal.getByRole('option',{name:'Lead Inicial'}).click();
+ await expect(picker).toHaveValue('Lead Inicial');
+ await expect(modal.getByText('Vinculado: Lead Inicial')).toBeVisible();
  await modal.getByLabel('Tipo de compromisso').selectOption('reuniao');
  await modal.getByLabel('Data e hora').fill('2026-10-28T09:00');
  await modal.getByLabel('Repetição').selectOption('weekly');

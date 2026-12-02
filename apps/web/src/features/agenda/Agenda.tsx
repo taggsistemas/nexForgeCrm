@@ -1,5 +1,6 @@
 import {useEffect,useMemo,useState,type FormEvent} from 'react';
 import {Modal} from '../../components/Modal';
+import {RecordPicker,type RecordOption} from '../../components/RecordPicker';
 import {calendarRange,addCalendarDays,dateParts,type AgendaActivityView,type AgendaSeriesView,type AgendaSource} from '../../../../../packages/contracts/src/agenda';
 import {activityTypes,activityStatuses} from '../../../../../packages/contracts/src/opportunities';
 import type {EquipmentView,PropertyView} from '../../../../../packages/contracts/src/relationships';
@@ -23,7 +24,7 @@ export function Agenda({account}:{account:Account}){
  const [status,setStatus]=useState(''),[type,setType]=useState(''),[ownerId,setOwnerId]=useState(''),[overdue,setOverdue]=useState(false),[page,setPage]=useState(1),[refresh,setRefresh]=useState(0);
  const [rows,setRows]=useState<AgendaActivityView[]>([]),[counts,setCounts]=useState<Record<string,number>>({}),[total,setTotal]=useState(0),[owners,setOwners]=useState<{id:string;name:string}[]>([]);
  const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[opening,setOpening]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
- const [editor,setEditor]=useState<Editor|null>(null),[draft,setDraft]=useState<Record<string,string>>({}),[references,setReferences]=useState<{id:string;name:string}[]>([]),[referenceSearch,setReferenceSearch]=useState('');
+ const [editor,setEditor]=useState<Editor|null>(null),[draft,setDraft]=useState<Record<string,string>>({}),[linked,setLinked]=useState<RecordOption|null>(null);
  const range=useMemo(()=>calendarRange(date,view),[date,view]);
  useEffect(()=>{
   const controller=new AbortController();setOwners([]);
@@ -45,15 +46,10 @@ export function Agenda({account}:{account:Account}){
   api(company,'/activities?'+query,{signal:controller.signal}).then(data=>{setRows(data.items);setTotal(data.total);setCounts(Object.fromEntries(data.dailyCounts.map((item:{date:string;total:number})=>[item.date,item.total])));}).catch(cause=>{if(!controller.signal.aborted)setError(cause.message);}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});
   return()=>controller.abort();
  },[company,range,timeZone,page,status,type,ownerId,regionId,overdue,refresh]);
- useEffect(()=>{
-  if(editor?.mode!=='activity'||editor.record)return;
-  const controller=new AbortController(),timer=setTimeout(()=>api(company,'/references?'+new URLSearchParams({source:draft.source??'party',search:referenceSearch}),{signal:controller.signal}).then(data=>setReferences(data.items)).catch(cause=>{if(!controller.signal.aborted)setError(cause.message);}),250);
-  return()=>{controller.abort();clearTimeout(timer);};
- },[company,editor?.mode,editor?.mode==='activity'?editor.record?.id:undefined,draft.source,referenceSearch]);
  function update(key:string,value:string){setDraft(current=>({...current,[key]:value}));}
  function resetPage(){setPage(1);setNotice('');}
  function newActivity(day=date){
-  setError('');setNotice('');setReferenceSearch('');setReferences([]);
+  setError('');setNotice('');setLinked(null);
   setDraft({title:'',type:'tarefa',source:'party',linkId:'',startLocal:day+'T09:00',timeZone,notes:'',objective:'',propertyId:'',equipmentId:'',frequency:'none',interval:'1',count:'2',status:'pendente'});setEditor({mode:'activity'});
  }
  async function editActivity(row:AgendaActivityView){
@@ -107,7 +103,7 @@ export function Agenda({account}:{account:Account}){
    <form className="nf-form" onSubmit={submit}><fieldset disabled={busy||!canWrite}>
     {editor?.mode==='cancel'?<p>Cancelar as ocorrências pendentes com horário igual ou posterior ao momento da confirmação? As ocorrências passadas e as já concluídas serão preservadas.</p>:<>{editor?.record&&<p>{editor.record.partyName} · {editor.record.ownerName}. A edição altera somente esta ocorrência.{editor.series?' Série '+labels[editor.series.frequency]+' em '+editor.series.timeZone+'.':''}</p>}
      <div className="nf-admin-grid"><label>Título da atividade<input required maxLength={160} value={draft.title??''} onChange={event=>update('title',event.target.value)}/></label><label>Tipo de compromisso<select value={draft.type??'tarefa'} onChange={event=>update('type',event.target.value)}>{activityTypes.map(item=><option key={item} value={item}>{labels[item]}</option>)}</select></label>
-     {editor?.mode==='activity'&&!editor.record&&<><label>Vincular a<select value={draft.source??'party'} onChange={event=>{update('source',event.target.value);update('linkId','');setReferenceSearch('');setReferences([]);}}><option value="party">Lead ou cliente</option>{permissions.includes('pipeline:read')&&<option value="opportunity">Oportunidade aberta</option>}</select></label><label>Buscar vínculo<input maxLength={80} value={referenceSearch} onChange={event=>setReferenceSearch(event.target.value)}/></label><label>Cadastro vinculado<select required value={draft.linkId??''} onChange={event=>update('linkId',event.target.value)}><option value="">Selecione</option>{references.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label></>}
+     {editor?.mode==='activity'&&!editor.record&&<><label>Vincular a<select value={draft.source??'party'} onChange={event=>{update('source',event.target.value);update('linkId','');setLinked(null);}}><option value="party">Lead ou cliente</option>{permissions.includes('pipeline:read')&&<option value="opportunity">Oportunidade aberta</option>}</select></label><RecordPicker key={draft.source??'party'} label={draft.source==='opportunity'?'Oportunidade vinculada':'Lead ou cliente vinculado'} required value={linked} search={(text,signal)=>api(company,'/references?'+new URLSearchParams({source:draft.source??'party',search:text}),{signal}).then(data=>data.items)} emptyText={draft.source==='opportunity'?'Nenhuma oportunidade aberta encontrada no seu acesso.':'Nenhum lead ou cliente encontrado no seu acesso.'} onChange={item=>{setLinked(item);update('linkId',item?.id??'');update('propertyId','');update('equipmentId','');}}/></>}
      <label>Data e hora<input type="datetime-local" required value={draft.startLocal??''} onChange={event=>update('startLocal',event.target.value)}/></label>
      {editor?.mode==='activity'&&editor.record?<label>Status da ocorrência<select value={draft.status??'pendente'} onChange={event=>update('status',event.target.value)}>{activityStatuses.map(item=><option key={item} value={item}>{labels[item]}</option>)}</select></label>:<><label>Repetição<select value={draft.frequency??'none'} onChange={event=>update('frequency',event.target.value)}>{['none','daily','weekly','monthly'].map(item=><option key={item} value={item}>{labels[item]}</option>)}</select></label>{draft.frequency!=='none'&&<><label>Intervalo<input type="number" min="1" max="12" required value={draft.interval??'1'} onChange={event=>update('interval',event.target.value)}/></label><label>Total de ocorrências<input type="number" min="2" max="52" required value={draft.count??'2'} onChange={event=>update('count',event.target.value)}/></label><p>Inclui a primeira ocorrência. Máximo de 52 em até 366 dias; no mês sem o dia original, usa o último dia.</p></>}</>}
      </div>

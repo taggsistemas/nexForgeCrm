@@ -69,3 +69,18 @@ test('forgot password and reset use modals and the reset token leaves the addres
  await expect(page.getByRole('status')).toContainText('Senha atualizada');
  expect(resetBody).toEqual({token,newPassword:'reset-personal-password'});
 });
+test('agendar visita from a lead opens the agenda modal with that lead already linked',async({page})=>{
+ const permissions=[...account.permissions,'activity:read','activity:write'];let creation:any=null;
+ await page.route('**/api/v1/auth/session',route=>route.fulfill({json:{...account,permissions}}));
+ await page.route('**/api/v1/companies/*/crm/**',route=>{const path=new URL(route.request().url()).pathname;if(path.endsWith('/owners'))return route.fulfill({json:{items:[{id:user,name:'Vendedor'}]}});if(path.endsWith('/leads'))return route.fulfill({json:{items:[record],total:1,page:1,pageSize:20}});if(path.endsWith('/customers'))return route.fulfill({json:{items:[],total:0,page:1,pageSize:20}});return route.fulfill({json:{items:[]}});});
+ await page.route('**/api/v1/companies/*/agenda/**',async route=>{const req=route.request(),path=new URL(req.url()).pathname;if(path.endsWith('/owners'))return route.fulfill({json:{items:[{id:user,name:'Vendedor'}]}});if(path.endsWith('/references'))return route.fulfill({json:{items:[{id,name:'Acme'}]}});if(path.endsWith('/activities')&&req.method()==='POST'){creation=req.postDataJSON();return route.fulfill({status:201,json:{count:1,series:null}});}return route.fulfill({json:{items:[],total:0,page:1,pageSize:50,dailyCounts:[]}});});
+ await page.goto('/');if(test.info().project.name==='mobile')await page.getByRole('button',{name:'Abrir ou fechar menu'}).click();await page.getByRole('navigation').getByRole('button',{name:'Leads, clientes e contatos'}).click();
+ await page.getByRole('button',{name:'Agendar visita',exact:true}).first().click();
+ const modal=page.getByRole('dialog',{name:'Nova atividade da agenda',exact:true});
+ await expect(modal.getByRole('combobox',{name:'Lead ou cliente vinculado',exact:true})).toHaveValue('Acme');
+ await expect(modal.getByText('Vinculado: Acme')).toBeVisible();
+ await expect(modal.getByLabel('Título da atividade')).toHaveValue('Visita — Acme');
+ await expect(modal.getByLabel('Tipo de compromisso')).toHaveValue('visita');
+ await modal.getByRole('button',{name:'Salvar atividade'}).click();await expect(modal).not.toBeVisible();
+ expect(creation).toMatchObject({type:'visita',link:{source:'party',id}});
+});

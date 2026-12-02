@@ -48,3 +48,5 @@ Planejamento de visitas por carteira, equipe e região, nos períodos semanal/me
 - Histórico de atendimentos (GET /agenda/parties/:partyId/attendances, activity:read): atividades diretas e de oportunidades do cliente atual, filtráveis por propriedade ou equipamento, com resultado da visita em campo quando houver. Aparece na aba Atendimentos da ficha e na linha do tempo do equipamento.
 
 Vínculo da nova atividade (02/12/2026): busca e escolha ficam num campo só ("Lead ou cliente vinculado" ou "Oportunidade vinculada"). Ao digitar, os resultados aparecem logo abaixo para tocar; sem resultado, aparece aviso de que nada foi encontrado no acesso do usuário. O cadastro escolhido fica indicado ("Vinculado: …"). Texto digitado sem escolha bloqueia o salvamento com a orientação de tocar em um cadastro da lista.
+
+Agendar visita a partir do cadastro (02/12/2026): leads e clientes têm o botão "Agendar visita" (com activity:write). Ele abre a agenda já com a nova atividade do tipo visita, título "Visita — {nome}" e o cadastro vinculado; basta ajustar data/hora e salvar. O servidor continua validando o vínculo no acesso do usuário.

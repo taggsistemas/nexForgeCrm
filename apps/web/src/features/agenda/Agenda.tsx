@@ -17,7 +17,7 @@ async function api(company:string,path:string,options:RequestInit={}){
   throw Error(response.status===409?'O registro mudou. Feche o formulário, atualize a agenda e tente novamente.':response.status===404?'Atividade ou vínculo não encontrado no seu acesso.':response.status===403?'Você não tem permissão para esta operação.':data.code==='AGENDA_RULE_REJECTED'?'Confira o horário e a recorrência (máximo de 52 ocorrências em até 366 dias). Oportunidades encerradas não recebem novas atividades.':'Confira os campos, o período e o vínculo selecionado.');
  }return response.json();
 }
-export function Agenda({account}:{account:Account}){
+export function Agenda({account,prefill=null,onPrefillUsed}:{account:Account;prefill?:RecordOption|null;onPrefillUsed?:()=>void}){
  const permissions=account.permissions??[],canWrite=permissions.includes('activity:write');
  const [company,setCompany]=useState(account.companies[0]?.id??''),[timeZone]=useState('America/Sao_Paulo'),[date,setDate]=useState(()=>dateParts(new Date(),'America/Sao_Paulo').date),[view,setView]=useState<'day'|'week'|'month'>(()=>window.matchMedia('(max-width: 700px)').matches?'day':'week');
  const [regionId,setRegionId]=useState(''),[regions,setRegions]=useState<{id:string;name:string}[]>([]),[properties,setProperties]=useState<PropertyView[]>([]),[equipment,setEquipment]=useState<EquipmentView[]>([]);
@@ -46,11 +46,13 @@ export function Agenda({account}:{account:Account}){
   api(company,'/activities?'+query,{signal:controller.signal}).then(data=>{setRows(data.items);setTotal(data.total);setCounts(Object.fromEntries(data.dailyCounts.map((item:{date:string;total:number})=>[item.date,item.total])));}).catch(cause=>{if(!controller.signal.aborted)setError(cause.message);}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});
   return()=>controller.abort();
  },[company,range,timeZone,page,status,type,ownerId,regionId,overdue,refresh]);
+ // Opened from a lead/customer ("Agendar visita"): start a visit already linked to that record.
+ useEffect(()=>{if(!prefill)return;if(canWrite)newActivity(date,prefill);onPrefillUsed?.();},[prefill?.id]);
  function update(key:string,value:string){setDraft(current=>({...current,[key]:value}));}
  function resetPage(){setPage(1);setNotice('');}
- function newActivity(day=date){
-  setError('');setNotice('');setLinked(null);
-  setDraft({title:'',type:'tarefa',source:'party',linkId:'',startLocal:day+'T09:00',timeZone,notes:'',objective:'',propertyId:'',equipmentId:'',frequency:'none',interval:'1',count:'2',status:'pendente'});setEditor({mode:'activity'});
+ function newActivity(day=date,link:RecordOption|null=null){
+  setError('');setNotice('');setLinked(link);
+  setDraft({title:link?'Visita — '+link.name:'',type:link?'visita':'tarefa',source:'party',linkId:link?.id??'',startLocal:day+'T09:00',timeZone,notes:'',objective:'',propertyId:'',equipmentId:'',frequency:'none',interval:'1',count:'2',status:'pendente'});setEditor({mode:'activity'});
  }
  async function editActivity(row:AgendaActivityView){
   setOpening(true);setError('');

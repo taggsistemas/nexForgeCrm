@@ -4518,6 +4518,11 @@
       "from": "crm:territories:books",
       "to": "apps/api/src/modules/territories/catalog.ts",
       "kind": "depends-on"
+    },
+    {
+      "from": "crm:relationships:ui",
+      "to": "apps/web/src/features/agenda/Agenda.tsx",
+      "kind": "depends-on"
     }
   ]
 }

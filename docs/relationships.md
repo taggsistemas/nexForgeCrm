@@ -97,3 +97,5 @@ Ver lead-qualification.md. PartyView inclui contactName (contato principal resum
 - **Autorização** pelo cliente atual, como nas propriedades. Mover o equipamento para outra propriedade do mesmo cliente exige versão e fica no histórico. Arquivar a propriedade é bloqueado enquanto houver equipamento ativo nela (409 `PROPERTY_HAS_EQUIPMENT`); arquivar o cliente arquiva seus equipamentos.
 - **Linha do tempo** do equipamento com cadastro e alterações (propriedade, categoria, série, situação, datas e fornecedor) com nomes resolvidos. Visitas, chamados, OS e peças entram nas etapas seguintes. Eventos também aparecem no histórico da ficha.
 - Listas novas são semeadas por tipo: empresas que já tinham listas recebem a categoria de equipamento na primeira leitura.
+
+Campos recusados (02/12/2026): quando a validação recusa um cadastro, lead ou contato, a API devolve `INVALID_INPUT` com `fields` (somente nomes de campos do schema, nunca valores nem chaves desconhecidas; regra "telefone ou e-mail" aparece como `contact`). O formulário mostra "Confira: …" com o nome do campo. E-mail exige domínio completo (ex.: nome@empresa.com.br) já no navegador; `teste@teste` é recusado.

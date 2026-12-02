@@ -5,6 +5,8 @@ import {PortfolioTransferRequired} from '../territories/errors.js';
 import {QualificationRequired} from './qualification.js';
 import {Router} from 'express';
 import {ZodError} from 'zod';
+/** Top-level field names of a rejected input; a whole-object rule (telefone ou e-mail) is reported as 'contact'. Unknown keys are never echoed. */
+export function invalidFields(error:ZodError){return [...new Set(error.issues.filter(issue=>issue.code!=='unrecognized_keys').map(issue=>issue.path.length?String(issue.path[0]):'contact'))].filter(field=>/^[A-Za-z]{1,40}$/.test(field)).slice(0,10);}
 import type {IdentityService} from '../identity/service.js';
 import {authorizeCompany,type AuthorizedCompany} from '../../infrastructure/authorization.js';
 import {AccessDenied} from '../../infrastructure/access.js';
@@ -64,7 +66,9 @@ export function createRelationshipRouter(identity:IdentityService,origin:string)
   if(error instanceof ListVersionConflict){res.status(409).json({code:'RECORD_CONFLICT'});return;}
   if(error instanceof RecordConflict){res.status(409).json({code:'RECORD_CONFLICT'});return;}
   if(error instanceof AccessDenied){res.status(403).json({code:'ACCESS_DENIED'});return;}
-  if(error instanceof InvalidReference||error instanceof ZodError){res.status(400).json({code:'INVALID_INPUT'});return;}
+  // Only schema field names go back (never values), so the form can point at the field to fix.
+  if(error instanceof ZodError){res.status(400).json({code:'INVALID_INPUT',fields:invalidFields(error)});return;}
+  if(error instanceof InvalidReference){res.status(400).json({code:'INVALID_INPUT'});return;}
   next(error);
  });
  return router;

@@ -37,6 +37,9 @@ describe.skipIf(!uri)('relationships and reviewed qualification: real MongoDB au
  it('keeps intake minimal, blocks conversion/customer shortcuts and preserves scoped contacts and transfers',async()=>{
   const initial=await request(app).post(base()+'/leads').set(headers(s1)).send({name:'Primeiro contato',email:'prospect@example.invalid'});expect(initial.status).toBe(201);const lead=initial.body.record;expect(lead.taxId).toBe('');expect(lead.qualification.state).toBe('none');
   for(const body of [{name:'Sem canal'},{name:'Escalação',phone:'42999999999',stage:'qualificado'},{name:'Documento',phone:'42999999999',taxId:'11222333000181'},{name:'Injetado',phone:'42999999999',tenantId:b.context.tenantId}])expect((await request(app).post(base()+'/leads').set(headers(s1)).send(body)).status).toBe(400);
+  const badEmail=await request(app).post(base()+'/leads').set(headers(s1)).send({name:'Email incompleto',email:'teste@teste'});expect(badEmail.status).toBe(400);expect(badEmail.body).toEqual({code:'INVALID_INPUT',fields:['email']});
+  expect((await request(app).post(base()+'/leads').set(headers(s1)).send({name:'Sem canal'})).body.fields).toEqual(['contact']);
+  expect((await request(app).post(base()+'/leads').set(headers(s1)).send({name:'Injetado',phone:'42999999999',tenantId:b.context.tenantId})).body.fields).toEqual([]);
   expect((await request(app).post(base()+'/customers').set(headers(a)).send({name:'Atalho'})).status).toBe(400);expect((await request(app).post(base()+'/leads/'+lead.id+'/convert').set(headers(s1)).send({version:0,customerType:'atacado'})).body.code).toBe('QUALIFICATION_WORKFLOW_REQUIRED');
   expect((await request(app).patch(base()+'/leads/'+lead.id).set(headers(s1)).send({version:0,stage:'qualificado'})).status).toBe(400);
   expect((await request(app).patch(base()+'/leads/'+lead.id).set(headers(s1)).send({version:0,stage:'em_contato'})).status).toBe(200);
